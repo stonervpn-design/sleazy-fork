@@ -86,8 +86,8 @@ bool ProtoPirateModule::init() {
     //  1) keys compiled into the firmware (include/pp_embedded_keys.h), then
     //  2) the SD file (/DATA/KEYS/keeloq_mfcodes.txt), which adds on top.
     // (VAG Type-2's key is published and already built into PPVag; it needs no
-    //  keystore entry. No KeeLoq/AUT64 maker keys ship by default — they are not
-    //  published in the clear; the operator supplies their own authorized keys.)
+    //  keystore entry. The full decrypted Valkyrie KeeLoq keystore now ships in
+    //  pp_embedded_keys.h; the operator can still add their own on top.)
     for (unsigned i = 0; i < PP_EMBEDDED_KEELOQ_KEY_COUNT; i++) {
         const PpEmbeddedKey& e = PP_EMBEDDED_KEELOQ_KEYS[i];
         pp::Keystore::add(e.name, e.key, e.learning);
