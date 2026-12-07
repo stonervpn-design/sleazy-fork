@@ -58,6 +58,20 @@ static constexpr size_t BRUTER_TASK_STACK_WORDS = 4096; // 4096 * 4 = 16384 byte
 static StackType_t  bruterTaskStack[BRUTER_TASK_STACK_WORDS];
 static StaticTask_t bruterTaskTCB;
 TaskHandle_t BruterModule::attackTaskHandle = nullptr;
+volatile bool BruterModule::attackTaskParked_ = false;
+
+void BruterModule::reapFinishedTask() {
+    // Only reap once the task has ACTUALLY suspended itself. Deleting a task that
+    // is still running on the other core defers cleanup, which would reintroduce
+    // the static-TCB-reuse race. If it hasn't suspended yet, leave it for the
+    // next call (the caller still sees attackTaskHandle != nullptr and waits).
+    if (attackTaskHandle != nullptr && attackTaskParked_ &&
+        eTaskGetState(attackTaskHandle) == eSuspended) {
+        vTaskDelete(attackTaskHandle);  // synchronous: caller is a different task
+        attackTaskHandle = nullptr;
+        attackTaskParked_ = false;
+    }
+}
 
 BruterModule& getBruterModule() {
     return bruterModule;
@@ -204,9 +218,11 @@ void BruterModule::attackTaskFunc(void* param) {
         bruter.currentMenuId = 0;
         bruter.resumeFromCode = 0;
         bruter.attackRunning = false;
-        attackTaskHandle = nullptr;
-        vTaskDelete(NULL);
-        return;  // Never reached, but makes intent clear
+        // Park (don't self-delete) so the next start reaps us synchronously —
+        // same static-TCB-reuse reason as the normal exit path below.
+        attackTaskParked_ = true;
+        vTaskSuspend(NULL);
+        return;  // Never reached
     }
 
     bruter.executeMenu(choice);
@@ -270,15 +286,25 @@ void BruterModule::attackTaskFunc(void* param) {
     bruter.currentMenuId = 0;
     bruter.resumeFromCode = 0;
     bruter.pauseRequested = false;
-    attackTaskHandle = nullptr;
-    vTaskDelete(NULL);
+    bruter.attackRunning = false;
+    // Park instead of self-deleting: a self vTaskDelete(NULL) defers TCB cleanup
+    // to the idle task, during which a new startAttackAsync() could reuse this
+    // same static TCB/stack and corrupt the scheduler. Signal "parked" then
+    // suspend; reapFinishedTask() (called from start/resume) deletes us
+    // synchronously once we are confirmed suspended. attackTaskHandle stays set
+    // until then, so the "already running" guards still reject a new attack.
+    attackTaskParked_ = true;
+    vTaskSuspend(NULL);
+    // Not reached (the task is deleted while suspended).
 }
 
 bool BruterModule::startAttackAsync(uint8_t menuChoice) {
+    reapFinishedTask();  // free a prior finished-and-parked task's static TCB
     if (attackTaskHandle != nullptr || attackRunning) {
         ESP_LOGW("Bruter", "Cannot start menu %d — attack already running", menuChoice);
         return false;
     }
+    attackTaskParked_ = false;
     resumeFromCode = 0; // Fresh attack
     // Static allocation, pinned to Core 1 (APP core). Keeps the long De Bruijn
     // / brute-force busy-wait off Core 0, where BT and the watchdog's watched
@@ -297,10 +323,12 @@ bool BruterModule::startAttackAsync(uint8_t menuChoice) {
 }
 
 bool BruterModule::resumeAttackAsync() {
+    reapFinishedTask();  // free a prior finished-and-parked task's static TCB
     if (attackTaskHandle != nullptr || attackRunning) {
         ESP_LOGW("Bruter", "Cannot resume — attack already running");
         return false;
     }
+    attackTaskParked_ = false;
     BruterSavedState saved;
     if (!BruterStateManager::loadState(saved)) {
         ESP_LOGW("Bruter", "No saved state to resume from");
