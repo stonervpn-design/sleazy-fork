@@ -260,7 +260,7 @@ void ProtoPirateModule::processLoop() {
         unsigned long lastRxTime = 0;
 
         taskENTER_CRITICAL(&mux);
-        sampleCount = rxData.samples.size();
+        sampleCount = rxData.count;
         lastRxTime = rxData.lastReceiveTime;
         taskEXIT_CRITICAL(&mux);
 
@@ -280,8 +280,8 @@ void ProtoPirateModule::processLoop() {
             // Copy the complete signal under critical section
             localSamples.clear();
             taskENTER_CRITICAL(&mux);
-            localSamples.assign(rxData.samples.begin(), rxData.samples.end());
-            rxData.samples.clear();
+            localSamples.assign(rxData.samples, rxData.samples + rxData.count);
+            rxData.count = 0;
             rxData.lastReceiveTime = 0;  // Reset for next signal
             taskEXIT_CRITICAL(&mux);
 

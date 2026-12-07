@@ -167,8 +167,8 @@ void TpmsModule::decodeTask(void* param) {
 
         chunk.clear();
         taskENTER_CRITICAL(&mux);
-        chunk.assign(rxData.samples.begin(), rxData.samples.end());
-        rxData.samples.clear();     // keep lastReceiveTime: next edge stays valid
+        chunk.assign(rxData.samples, rxData.samples + rxData.count);
+        rxData.count = 0;           // keep lastReceiveTime: next edge stays valid
         taskEXIT_CRITICAL(&mux);
 
         if (!chunk.empty()) {

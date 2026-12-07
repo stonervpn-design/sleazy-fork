@@ -24,16 +24,20 @@
 
 struct ReceivedSamples
 {
-    std::vector<unsigned long> samples;  // Vector with pre-allocation
+    // Fixed RAM buffer (NOT std::vector): the edge-capture ISR writes this, and
+    // std::vector::push_back/clear plus the old try/catch are flash-resident —
+    // executing them from an ISR while the SPI-flash cache is disabled (during an
+    // SD/LittleFS/NVS write) crashes with "Cache disabled but cached memory
+    // region accessed". A plain array + count is pure RAM index arithmetic, so it
+    // is safe to touch from the ISR. Lives in BSS (no heap).
+    unsigned long samples[MAX_SAMPLES_BUFFER];
+    volatile size_t count;
     volatile unsigned long lastReceiveTime;
-    
-    ReceivedSamples() : lastReceiveTime(0) {
-        // Pre-allocate on construction - no reallocation during ISR
-        samples.reserve(MAX_SAMPLES_BUFFER);
-    }
-    
+
+    ReceivedSamples() : count(0), lastReceiveTime(0) {}
+
     inline void reset() {
-        samples.clear();  // Fast with pre-allocated vector
+        count = 0;
         lastReceiveTime = 0;
     }
 };
