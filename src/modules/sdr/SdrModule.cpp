@@ -384,7 +384,10 @@ void SdrModule::pollRawRx() {
 
     // Check how many bytes are in the RX FIFO
     cc1101.setModul(sdrModule_);
-    byte rxBytes = cc1101.SpiReadStatus(CC1101_RXBYTES) & 0x7F;
+    // RXBYTES: bit7 = RXFIFO_OVERFLOW, bits6:0 = NUM_RXBYTES. Keep the raw value
+    // so the overflow bit can be tested below; mask only where we need the count.
+    byte rxStatus = cc1101.SpiReadStatus(CC1101_RXBYTES);
+    byte rxBytes = rxStatus & 0x7F;
 
     if (rxBytes > 0) {
         // Read up to 64 bytes from FIFO (CC1101 FIFO is 64 bytes)
@@ -408,8 +411,8 @@ void SdrModule::pollRawRx() {
         xSemaphoreGive(spiMutex);
     }
 
-    // Check for FIFO overflow and flush if needed
-    if (rxBytes & 0x80) {
+    // Check for FIFO overflow and flush if needed (test the raw status bit7)
+    if (rxStatus & 0x80) {
         if (xSemaphoreTake(spiMutex, pdMS_TO_TICKS(10))) {
             cc1101.SpiStrobe(CC1101_SFRX);  // Flush RX FIFO
             cc1101.SetRx(currentFreqMHz_);   // Re-enter RX

@@ -39,8 +39,18 @@ class Keystore {
 public:
     static constexpr size_t MAX_KEYS = 512;  // holds the full merged Valkyrie keeloq keystore (~385) + SD/BLE additions
 
-    /// Add (or append) a key. Returns false if the store is full.
+    /// Add (or append) a key. Returns false only if the store is full.
+    /// Exact duplicates (same name+key+learning) are skipped and report success,
+    /// so repeated SD reloads (cmd 0x0F) or re-adds can't grow the store until it
+    /// hits MAX_KEYS and silently drops later keys.
     static bool add(const char* name, uint64_t key, uint8_t learning) {
+        const char* nm = name ? name : "";
+        for (size_t i = 0; i < count_; i++) {
+            if (keys_[i].key == key && keys_[i].learning == learning &&
+                std::strncmp(keys_[i].name, nm, sizeof(keys_[i].name)) == 0) {
+                return true;  // already present — nothing to do
+            }
+        }
         if (count_ >= MAX_KEYS) return false;
         MfKey& k = keys_[count_];
         std::memset(k.name, 0, sizeof(k.name));

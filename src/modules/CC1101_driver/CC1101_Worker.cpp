@@ -116,18 +116,14 @@ void IRAM_ATTR CC1101Worker::receiveSample(int module)
         if ((clearCount[module] % 100) == 0) {
             // Note: ESP_LOG cannot be used in ISR, so we'll track this differently
         }
-        data.samples.clear();
+        data.count = 0;
         portEXIT_CRITICAL_ISR(&CC1101Worker::samplesMuxes[module]);
         return;
     }
 
-    if (duration >= minPulseUs[module] && data.samples.size() < MAX_SAMPLES_BUFFER) {
-        try {
-            data.samples.push_back(duration);
-        } catch (...) {
-            // If vector push_back fails, clear and continue
-            data.samples.clear();
-        }
+    if (duration >= minPulseUs[module] && data.count < MAX_SAMPLES_BUFFER) {
+        // Plain array write — no heap, no exceptions, ISR/cache-safe.
+        data.samples[data.count++] = duration;
     } else {
         // Track rejected samples for debugging
         static volatile int rejectedCount[2] = {0, 0};
@@ -160,7 +156,7 @@ void CC1101Worker::removeModuleReceiver(int module)
 void CC1101Worker::clearReceivedSamples(int module)
 {
     portENTER_CRITICAL(&CC1101Worker::samplesMuxes[module]);
-    getReceivedData(module).samples.clear();
+    getReceivedData(module).count = 0;
     getReceivedData(module).lastReceiveTime = 0;
     portEXIT_CRITICAL(&CC1101Worker::samplesMuxes[module]);
 }
@@ -745,7 +741,7 @@ void CC1101Worker::checkAndSaveRecording(int module) {
     // Get samples from ISR buffer
     portENTER_CRITICAL(&samplesMuxes[module]);
     ReceivedSamples &data = getReceivedData(module);
-    size_t sampleCount = data.samples.size();
+    size_t sampleCount = data.count;
     unsigned long lastReceiveTime = data.lastReceiveTime;
     portEXIT_CRITICAL(&samplesMuxes[module]);
     
@@ -777,7 +773,7 @@ void CC1101Worker::checkAndSaveRecording(int module) {
     samplesCopy.reserve(sampleCount);
     
     portENTER_CRITICAL(&samplesMuxes[module]);
-    samplesCopy.assign(data.samples.begin(), data.samples.begin() + sampleCount);
+    samplesCopy.assign(data.samples, data.samples + sampleCount);
     portEXIT_CRITICAL(&samplesMuxes[module]);
     
     // Read RSSI outside critical section to avoid deadlock
@@ -1227,6 +1223,11 @@ std::string CC1101Worker::transmitSub(const std::string& filename, int module, i
         if (!streamingPayload.init(fullPath.c_str(), repeat)) {
             std::string msg = "Failed to initialize streaming payload: " + fullPath;
             ESP_LOGE(TAG, "%s", msg.c_str());
+            // The radio is already in TX (setTxWithPreset/setTx above). Every
+            // earlier early-return happens BEFORE TX config, but this one does
+            // not — restore the config and drop to idle so the module isn't left
+            // keyed/wedged for the next RX or record.
+            moduleCC1101State[module].restoreConfig().setSidle();
             return msg;
         }
         signalTransmitted = transmitData(streamingPayload, module);

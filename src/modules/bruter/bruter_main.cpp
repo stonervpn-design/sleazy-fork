@@ -58,6 +58,20 @@ static constexpr size_t BRUTER_TASK_STACK_WORDS = 4096; // 4096 * 4 = 16384 byte
 static StackType_t  bruterTaskStack[BRUTER_TASK_STACK_WORDS];
 static StaticTask_t bruterTaskTCB;
 TaskHandle_t BruterModule::attackTaskHandle = nullptr;
+volatile bool BruterModule::attackTaskParked_ = false;
+
+void BruterModule::reapFinishedTask() {
+    // Only reap once the task has ACTUALLY suspended itself. Deleting a task that
+    // is still running on the other core defers cleanup, which would reintroduce
+    // the static-TCB-reuse race. If it hasn't suspended yet, leave it for the
+    // next call (the caller still sees attackTaskHandle != nullptr and waits).
+    if (attackTaskHandle != nullptr && attackTaskParked_ &&
+        eTaskGetState(attackTaskHandle) == eSuspended) {
+        vTaskDelete(attackTaskHandle);  // synchronous: caller is a different task
+        attackTaskHandle = nullptr;
+        attackTaskParked_ = false;
+    }
+}
 
 BruterModule& getBruterModule() {
     return bruterModule;
@@ -96,7 +110,14 @@ bool BruterModule::setupCC1101() {
     // Acquire shared SPI semaphore — the bruter shares the HSPI bus
     // and the global currentModule variable with CC1101Worker.
     SemaphoreHandle_t spiMutex = ModuleCc1101::getSpiSemaphore();
-    xSemaphoreTake(spiMutex, portMAX_DELAY);
+    // Bounded wait, NOT portMAX_DELAY: the nRF jammer holds this same HSPI
+    // semaphore for its entire run (NrfJammer.cpp), so an infinite wait here
+    // deadlocks the bruter task forever if a jammer/scan is active. Fail fast so
+    // attackTaskFunc can report an error to the app instead of hanging.
+    if (xSemaphoreTake(spiMutex, pdMS_TO_TICKS(2000)) != pdTRUE) {
+        ESP_LOGE("Bruter", "setupCC1101: SPI bus busy (another radio active?) — aborting");
+        return false;
+    }
 
     // Ensure pin assignments match the selected module
     updatePinsForModule();
@@ -182,11 +203,26 @@ void BruterModule::attackTaskFunc(void* param) {
     // PA power, SetTx() strobe, and pinMode(GDO0, OUTPUT).
     if (!bruter.setupCC1101()) {
         ESP_LOGE("Bruter", "Failed to re-initialize CC1101 for TX — aborting attack");
+        // The command handler already sent the immediate MSG_COMMAND_SUCCESS ACK,
+        // so the app is waiting for a completion. Without this it would wait
+        // forever. Report an error completion (status=2) so the UI can recover.
+        BinaryBruterComplete failMsg = {};
+        failMsg.menuId    = choice;
+        failMsg.status    = 2;   // 2 = error (0=completed, 1=cancelled)
+        failMsg.reserved  = 0;
+        failMsg.totalSent = 0;
+        ClientsManager::getInstance().notifyAllBinary(
+            NotificationType::BruterComplete,
+            reinterpret_cast<const uint8_t*>(&failMsg),
+            sizeof(BinaryBruterComplete));
         bruter.currentMenuId = 0;
+        bruter.resumeFromCode = 0;
         bruter.attackRunning = false;
-        attackTaskHandle = nullptr;
-        vTaskDelete(NULL);
-        return;  // Never reached, but makes intent clear
+        // Park (don't self-delete) so the next start reaps us synchronously —
+        // same static-TCB-reuse reason as the normal exit path below.
+        attackTaskParked_ = true;
+        vTaskSuspend(NULL);
+        return;  // Never reached
     }
 
     bruter.executeMenu(choice);
@@ -250,15 +286,25 @@ void BruterModule::attackTaskFunc(void* param) {
     bruter.currentMenuId = 0;
     bruter.resumeFromCode = 0;
     bruter.pauseRequested = false;
-    attackTaskHandle = nullptr;
-    vTaskDelete(NULL);
+    bruter.attackRunning = false;
+    // Park instead of self-deleting: a self vTaskDelete(NULL) defers TCB cleanup
+    // to the idle task, during which a new startAttackAsync() could reuse this
+    // same static TCB/stack and corrupt the scheduler. Signal "parked" then
+    // suspend; reapFinishedTask() (called from start/resume) deletes us
+    // synchronously once we are confirmed suspended. attackTaskHandle stays set
+    // until then, so the "already running" guards still reject a new attack.
+    attackTaskParked_ = true;
+    vTaskSuspend(NULL);
+    // Not reached (the task is deleted while suspended).
 }
 
 bool BruterModule::startAttackAsync(uint8_t menuChoice) {
+    reapFinishedTask();  // free a prior finished-and-parked task's static TCB
     if (attackTaskHandle != nullptr || attackRunning) {
         ESP_LOGW("Bruter", "Cannot start menu %d — attack already running", menuChoice);
         return false;
     }
+    attackTaskParked_ = false;
     resumeFromCode = 0; // Fresh attack
     // Static allocation, pinned to Core 1 (APP core). Keeps the long De Bruijn
     // / brute-force busy-wait off Core 0, where BT and the watchdog's watched
@@ -277,17 +323,20 @@ bool BruterModule::startAttackAsync(uint8_t menuChoice) {
 }
 
 bool BruterModule::resumeAttackAsync() {
+    reapFinishedTask();  // free a prior finished-and-parked task's static TCB
     if (attackTaskHandle != nullptr || attackRunning) {
         ESP_LOGW("Bruter", "Cannot resume — attack already running");
         return false;
     }
+    attackTaskParked_ = false;
     BruterSavedState saved;
     if (!BruterStateManager::loadState(saved)) {
         ESP_LOGW("Bruter", "No saved state to resume from");
         return false;
     }
-    // Restore settings from saved state
-    interFrameDelayMs = saved.interFrameDelayMs;
+    // Restore settings from saved state (clamp delay >=1 ms; a persisted 0 would
+    // otherwise starve the core via vTaskDelay(0) — see setInterFrameDelay()).
+    interFrameDelayMs = saved.interFrameDelayMs < 1 ? 1 : saved.interFrameDelayMs;
     globalRepeats = saved.globalRepeats;
     currentAttackType = saved.attackType;
     resumeFromCode = BruterStateManager::getResumeStartCode(saved.currentCode);
@@ -892,7 +941,14 @@ bool BruterModule::attackDeBruijn(
     // LED off, attack done
     digitalWrite(RF_TX, LOW);
     digitalWrite(LED, LOW);
-    lastCodesSent = bruterCancelFlag ? 0 : globalBitsSent;
+    // On PAUSE (pauseRequested) report progress so attackTaskFunc's
+    // `pauseRequested && lastCodesSent > 0` guard fires and the state is saved —
+    // previously this was forced to 0 on any bruterCancelFlag (pause sets that
+    // flag too), so Pause silently discarded progress and reported "complete".
+    // Only a true cancel (not a pause) reports 0.
+    // NOTE: De Bruijn resume replays the sequence from the start (attackDeBruijn
+    // does not honor resumeFromCode); the saved point is informational.
+    lastCodesSent = (bruterCancelFlag && !pauseRequested) ? 0 : globalBitsSent;
     attackRunning = false;
 
     ESP_LOGI("Bruter", "[DeBruijn] Done: %lu bits sent (%s) - %s",

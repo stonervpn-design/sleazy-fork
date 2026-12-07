@@ -68,35 +68,50 @@ public:
                 
                 // Parse integers from the line
                 while (pos < lineStr.length()) {
-                    // Skip whitespace
-                    while (pos < lineStr.length() && isspace(lineStr[pos])) {
+                    size_t startPos = pos;  // guard: guarantee forward progress
+
+                    // Skip whitespace (cast: isspace/isdigit are UB on a negative char)
+                    while (pos < lineStr.length() &&
+                           isspace((unsigned char)lineStr[pos])) {
                         pos++;
                     }
-                    
+
                     if (pos >= lineStr.length()) break;
-                    
+
                     // Parse integer (with sign)
                     bool negative = false;
                     if (lineStr[pos] == '-') {
                         negative = true;
                         pos++;
                     }
-                    
+
                     int32_t duration = 0;
-                    while (pos < lineStr.length() && isdigit(lineStr[pos])) {
+                    bool anyDigit = false;
+                    while (pos < lineStr.length() &&
+                           isdigit((unsigned char)lineStr[pos])) {
                         duration = duration * 10 + (lineStr[pos] - '0');
                         pos++;
+                        anyDigit = true;
                     }
-                    
-                    if (negative) {
-                        duration = -duration;
+
+                    if (anyDigit) {
+                        if (negative) {
+                            duration = -duration;
+                        }
+                        // Call callback with (magnitude, pinState): +=HIGH, -=LOW
+                        if (duration != 0) {
+                            bool pinState = (duration > 0);
+                            callback(abs(duration), pinState);
+                            samplesProcessed++;
+                        }
                     }
-                    
-                    // Call callback with (duration, pinState)
-                    if (duration != 0) {
-                        bool pinState = (duration > 0);
-                        callback(abs(duration), pinState);
-                        samplesProcessed++;
+
+                    // A character that is neither whitespace, a sign, nor a digit
+                    // (corrupt/partial file) would otherwise leave pos unchanged
+                    // and spin this loop forever, hanging the task until the
+                    // watchdog resets the device. Always make progress.
+                    if (pos == startPos) {
+                        pos++;
                     }
                 }
             }

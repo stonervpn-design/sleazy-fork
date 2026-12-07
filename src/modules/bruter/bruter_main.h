@@ -92,8 +92,22 @@ public:
     /// Task handle for the async attack task (nullptr when idle).
     static TaskHandle_t attackTaskHandle;
 
+    /// Set true by the attack task when it has finished and SUSPENDED itself,
+    /// waiting to be reaped. The task no longer self-deletes (that deferred TCB
+    /// cleanup to the idle task, during which a new start could reuse the same
+    /// static TCB/stack and corrupt the scheduler). reapFinishedTask() deletes
+    /// the parked task synchronously from the caller's context.
+    static volatile bool attackTaskParked_;
+
+    /// Synchronously delete a finished-and-suspended attack task so its static
+    /// TCB/stack can be safely reused. Safe to call anytime (no-op if none).
+    static void reapFinishedTask();
+
     /// Set inter-frame delay in ms (configurable from app)
-    void setInterFrameDelay(uint16_t delayMs) { interFrameDelayMs = delayMs; }
+    // Clamp to >=1 ms: a delay of 0 makes the per-code vTaskDelay(0) non-blocking,
+    // so the priority-2 attack loop never yields the core -> IDLE starves -> Task
+    // WDT reset, and the cancel/pause flag can never be serviced.
+    void setInterFrameDelay(uint16_t delayMs) { interFrameDelayMs = delayMs < 1 ? 1 : delayMs; }
     uint16_t getInterFrameDelay() const { return interFrameDelayMs; }
 
     /// Set global repeats per code (configurable via BLE sub-command 0xFC)

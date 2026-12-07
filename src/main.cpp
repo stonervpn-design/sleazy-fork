@@ -480,6 +480,13 @@ void serialCommandTask(void* pvParameters) {
     while (true) {
         if (Serial.available()) {
             uint8_t byte = Serial.read();
+            // Overrun guard BEFORE the write. Some paths (notably the SDR text
+            // accumulator below) `continue` back to the top without reaching the
+            // trailing guard, so an un-terminated stream could otherwise walk
+            // past buffer[512] into adjacent memory. Discard and resync here.
+            if (bufferIndex >= sizeof(buffer)) {
+                bufferIndex = 0;
+            }
             buffer[bufferIndex++] = byte;
 
             // Handle simple raw commands (non-framed) to avoid race with loop()
@@ -639,8 +646,12 @@ void serialCommandTask(void* pvParameters) {
                 if (buffer[0] == 0xAA) {
                     // Extract data length (little-endian, bytes 5-6)
                     uint16_t dataLen = buffer[5] | (buffer[6] << 8);
-                    uint16_t expectedLen = 7 + dataLen + 1; // header + data + checksum
-                    
+                    // 32-bit math so a near-max dataLen can't wrap (uint16 7+dataLen+1
+                    // overflowed to a tiny value and mis-framed the stream). A frame
+                    // this large can never fit buffer[512] anyway, so it simply never
+                    // satisfies the check below — which is the correct outcome.
+                    uint32_t expectedLen = 7u + (uint32_t)dataLen + 1u;
+
                     if (bufferIndex >= expectedLen) {
                         // Process the complete packet
                         bleAdapter.setSerialCommand(true);

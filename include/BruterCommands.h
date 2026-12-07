@@ -37,6 +37,11 @@ private:
             return false;
         }
 
+        // Reap a finished-and-parked attack task so its handle reads null again;
+        // otherwise the "already running" guards below would reject every new
+        // attack after the first one completes. Safe no-op if nothing to reap.
+        BruterModule::reapFinishedTask();
+
         uint8_t menuChoice = data[0];
         ESP_LOGI("BruterCommands", "Bruter menu choice: %d", menuChoice);
 

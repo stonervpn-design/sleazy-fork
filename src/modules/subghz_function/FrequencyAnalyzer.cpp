@@ -3,6 +3,12 @@
 
 static const char* TAG = "FrequencyAnalyzer";
 
+// Hard ceiling on collected scan points. A wide span with a small step (e.g.
+// 300-928 MHz @ 0.01 = ~62,800 points) would otherwise reserve()/grow the
+// spectrum vector past the free heap and throw std::bad_alloc (uncaught ->
+// reboot). 2048 points * sizeof(FrequencyPoint) stays well within heap.
+static constexpr size_t MAX_SCAN_POINTS = 2048;
+
 extern ModuleCc1101 moduleCC1101State[CC1101_NUM_MODULES];
 
 FrequencyAnalyzer frequencyAnalyzer;
@@ -41,7 +47,13 @@ void FrequencyAnalyzer::startScan(int module, float startFreq, float endFreq, fl
     this->scanStartTime = millis();
     
     spectrum.clear();
-    spectrum.reserve(static_cast<size_t>((endFreq - startFreq) / step) + 1);
+    size_t wantPoints = static_cast<size_t>((endFreq - startFreq) / step) + 1;
+    if (wantPoints > MAX_SCAN_POINTS) {
+        ESP_LOGW(TAG, "Scan span too large (%zu points); capping at %zu",
+                 wantPoints, MAX_SCAN_POINTS);
+        wantPoints = MAX_SCAN_POINTS;
+    }
+    spectrum.reserve(wantPoints);
     
     ESP_LOGI(TAG, "Starting frequency scan on module %d: %.2f - %.2f MHz, step %.2f MHz, dwell %u ms",
              module, startFreq, endFreq, step, dwellTime);
@@ -99,7 +111,13 @@ void FrequencyAnalyzer::scanCurrentFrequency() {
     point.rssi = static_cast<int8_t>(moduleCC1101State[currentModule].getRssi());
     point.lqi = moduleCC1101State[currentModule].getLqi();
     point.timestamp = millis() - scanStartTime;
-    
+
+    // Never grow past the cap even if the span implies more points.
+    if (spectrum.size() >= MAX_SCAN_POINTS) {
+        ESP_LOGW(TAG, "Scan point cap (%zu) reached; stopping scan", MAX_SCAN_POINTS);
+        stopScan();
+        return;
+    }
     spectrum.push_back(point);
     
     ESP_LOGD(TAG, "Scan point: %.2f MHz, RSSI=%d, LQI=%u", 
