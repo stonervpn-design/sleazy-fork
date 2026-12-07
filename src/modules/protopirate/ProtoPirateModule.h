@@ -199,8 +199,17 @@ private:
     static void decodeTask(void* param);
     void processLoop();
 
-    // Feed samples to all decoders
-    void feedSamplesToDecoders(const std::vector<unsigned long>& samples);
+    // Feed samples to all decoders.
+    // startLevel is the logic level of samples[0]: true=HIGH (carrier on),
+    // false=LOW (carrier off). Live ISR captures begin on a HIGH edge, so the
+    // default is true. A .sub loaded from disk may begin on either level — the
+    // file's RAW_Data sign is authoritative — so loadSubFile() passes the real
+    // starting level. Getting this wrong inverts every level and no decoder syncs.
+    // saveRaw persists the analyzed waveform to /DATA/SIGNALS (so a live, maybe
+    // unrecognized, capture is never lost). It is false when decoding a file that
+    // already exists on the SD card, to avoid writing a duplicate copy each load.
+    void feedSamplesToDecoders(const std::vector<unsigned long>& samples,
+                               bool startLevel = true, bool saveRaw = true);
 
     // Notify BLE clients of a new decode result
     void notifyDecodeResult(const PPDecodeResult& result);
@@ -232,6 +241,10 @@ private:
     TaskHandle_t taskHandle_ = nullptr;
     SemaphoreHandle_t mutex_ = nullptr;
     volatile bool stopRequested_ = false;
+    // True while the decode task is actually running. stopDecode() waits on this
+    // before the static task stack/TCB can be reused by a new startDecode(),
+    // because the task can block in an SD write well past a fixed delay.
+    volatile bool decodeTaskRunning_ = false;
 
     // Task stack (static allocation — no heap fragmentation)
     static constexpr size_t TASK_STACK_SIZE = 4096;

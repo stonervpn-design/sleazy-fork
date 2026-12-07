@@ -251,7 +251,15 @@ private:
      */
     static void listSubFilesRecursive(const char* dir, uint8_t* buf,
                                       size_t& offset, uint8_t& count,
-                                      size_t maxBufSize) {
+                                      size_t maxBufSize, int depth = 0) {
+        // Bound recursion: each frame holds ~1 KB of path buffers, and this runs
+        // on the 8 KB BleInbound/SerialCmd stacks. An SD tree deeper than this
+        // would overflow the stack and crash. 8 levels is far beyond any real
+        // signal-library layout.
+        if (depth > 8) {
+            ESP_LOGW("PPCmd", "ListSubFiles: max depth reached at %s", dir);
+            return;
+        }
         // FATFS needs /sd prefix on ESP32
         char fatfsPath[270];
         snprintf(fatfsPath, sizeof(fatfsPath), "/sd%s", dir);
@@ -285,7 +293,7 @@ private:
                 } else {
                     snprintf(subDir, sizeof(subDir), "%s/%s", dir, fno.fname);
                 }
-                listSubFilesRecursive(subDir, buf, offset, count, maxBufSize);
+                listSubFilesRecursive(subDir, buf, offset, count, maxBufSize, depth + 1);
             } else {
                 // Check for .sub extension (case-insensitive)
                 const char* ext = strrchr(fno.fname, '.');

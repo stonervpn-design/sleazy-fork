@@ -35,14 +35,20 @@ bool OtaModule::begin(uint32_t totalSize, const char* md5Hash) {
         return false;
     }
 
-    // Store expected MD5
-    if (md5Hash && strlen(md5Hash) == 32) {
-        strncpy(expectedMd5_, md5Hash, 32);
-        expectedMd5_[32] = '\0';
-    } else {
-        expectedMd5_[0] = '\0';
-        ESP_LOGW(TAG, "No MD5 hash provided — skipping verification");
+    // Require a valid MD5. Update.end() only checks the image header/magic, not
+    // the body, so without a content hash a correctly-sized but corrupted image
+    // (BLE bit-flip, truncated/garbled transfer, or a careless client) would be
+    // marked bootable and brick the device on reboot. Fail safe: refuse the OTA
+    // rather than flash an unverified image.
+    // NOTE: the companion app MUST send the firmware's 32-char hex MD5 in BEGIN.
+    if (!md5Hash || strlen(md5Hash) != 32) {
+        snprintf(lastError_, sizeof(lastError_),
+                 "OTA refused: a valid 32-char MD5 is required");
+        ESP_LOGE(TAG, "%s", lastError_);
+        return false;
     }
+    strncpy(expectedMd5_, md5Hash, 32);
+    expectedMd5_[32] = '\0';
 
     // Begin ESP32 Update
     if (!Update.begin(totalSize, U_FLASH)) {

@@ -462,6 +462,14 @@ bool NrfJammer::startHopper(const NrfHopperConfig& config) {
     }
 
     hopperConfig_ = config;
+    // Guard against a zero step (channel would never advance — jammer stuck on
+    // one channel) and an inverted/empty range; seed the start channel so the
+    // first hop isn't a stale leftover value.
+    if (hopperConfig_.stepSize == 0) hopperConfig_.stepSize = 1;
+    if (hopperConfig_.stopChannel < hopperConfig_.startChannel) {
+        hopperConfig_.stopChannel = hopperConfig_.startChannel;
+    }
+    currentChannel_ = hopperConfig_.startChannel;
     currentMode_ = NRF_JAM_HOPPER;
     return start(NRF_JAM_HOPPER);
 }

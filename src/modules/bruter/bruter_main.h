@@ -93,7 +93,10 @@ public:
     static TaskHandle_t attackTaskHandle;
 
     /// Set inter-frame delay in ms (configurable from app)
-    void setInterFrameDelay(uint16_t delayMs) { interFrameDelayMs = delayMs; }
+    // Clamp to >=1 ms: a delay of 0 makes the per-code vTaskDelay(0) non-blocking,
+    // so the priority-2 attack loop never yields the core -> IDLE starves -> Task
+    // WDT reset, and the cancel/pause flag can never be serviced.
+    void setInterFrameDelay(uint16_t delayMs) { interFrameDelayMs = delayMs < 1 ? 1 : delayMs; }
     uint16_t getInterFrameDelay() const { return interFrameDelayMs; }
 
     /// Set global repeats per code (configurable via BLE sub-command 0xFC)

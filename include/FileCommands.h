@@ -164,7 +164,13 @@ private:
     }
     
     // Binary tree builder
-    static void buildDirectoryTreeBinaryRecursive(const char* path, uint8_t* buffer, size_t& offset, uint16_t& count, size_t maxBufferSize = 1024) {
+    static void buildDirectoryTreeBinaryRecursive(const char* path, uint8_t* buffer, size_t& offset, uint16_t& count, size_t maxBufferSize = 1024, int depth = 0) {
+        // Bound recursion: ~0.3-0.5 KB of locals per frame on an 8 KB task stack.
+        // A deep SD tree would otherwise overflow the stack and crash.
+        if (depth > 10) {
+            ESP_LOGW("FileCommands", "DirTree: max depth reached at %s", path);
+            return;
+        }
         // Use FATFS low-level API for O(n) directory traversal
         char fatfsPath[256];
         snprintf(fatfsPath, sizeof(fatfsPath), "/sd%s", path);
@@ -219,7 +225,7 @@ private:
                 count++;
                 
                 // Recurse into subdirectory
-                buildDirectoryTreeBinaryRecursive(dirPath, buffer, offset, count, maxBufferSize);
+                buildDirectoryTreeBinaryRecursive(dirPath, buffer, offset, count, maxBufferSize, depth + 1);
             }
             
             entriesProcessed++;
@@ -785,7 +791,14 @@ public:
      * @param path Absolute path of the directory to remove.
      * @return true if the directory and all children were deleted.
      */
-    static bool removeDirectoryRecursive(fs::FS& fs, const char* path) {
+    static bool removeDirectoryRecursive(fs::FS& fs, const char* path, int depth = 0) {
+        // Bound recursion depth to protect the task stack. If a tree is somehow
+        // deeper than this, deletion of the deepest part fails (reported up) but
+        // the device does not crash.
+        if (depth > 16) {
+            ESP_LOGW("FileCmd", "removeDirectoryRecursive: max depth at %s", path);
+            return false;
+        }
         // Never keep this folder open while going deeper. The SD library only
         // allows a few open files at once (5 by default), so holding one handle
         // per level made deep trees (e.g. SUB Files/Gates/Bruteforcing/...)
@@ -812,7 +825,7 @@ public:
             size_t removed = 0;
             for (auto& entry : batch) {
                 const char* p = entry.first.c_str();
-                bool ok = entry.second ? removeDirectoryRecursive(fs, p) : fs.remove(p);
+                bool ok = entry.second ? removeDirectoryRecursive(fs, p, depth + 1) : fs.remove(p);
                 if (ok) {
                     removed++;
                 } else {
@@ -1477,7 +1490,11 @@ public:
     }
     
     // Collect directory paths (recursive, stores paths for streaming)
-    static void collectDirectoryPaths(const char* basePath, std::vector<String>& paths) {
+    static void collectDirectoryPaths(const char* basePath, std::vector<String>& paths, int depth = 0) {
+        if (depth > 10) {
+            ESP_LOGW("FileCommands", "collectDirectoryPaths: max depth at %s", basePath);
+            return;
+        }
         char fatfsPath[256];
         snprintf(fatfsPath, sizeof(fatfsPath), "/sd%s", basePath);
         
@@ -1519,7 +1536,7 @@ public:
                 paths.push_back(String(dirPath));
                 
                 // Recurse into subdirectory
-                collectDirectoryPaths(dirPath, paths);
+                collectDirectoryPaths(dirPath, paths, depth + 1);
             }
             
             entriesProcessed++;

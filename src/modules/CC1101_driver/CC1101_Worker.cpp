@@ -1227,6 +1227,11 @@ std::string CC1101Worker::transmitSub(const std::string& filename, int module, i
         if (!streamingPayload.init(fullPath.c_str(), repeat)) {
             std::string msg = "Failed to initialize streaming payload: " + fullPath;
             ESP_LOGE(TAG, "%s", msg.c_str());
+            // The radio is already in TX (setTxWithPreset/setTx above). Every
+            // earlier early-return happens BEFORE TX config, but this one does
+            // not — restore the config and drop to idle so the module isn't left
+            // keyed/wedged for the next RX or record.
+            moduleCC1101State[module].restoreConfig().setSidle();
             return msg;
         }
         signalTransmitted = transmitData(streamingPayload, module);

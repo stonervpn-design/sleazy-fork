@@ -44,12 +44,32 @@ void ProtoPirateModule::loadFileTask(void* param) {
 }
 
 bool ProtoPirateModule::loadSubFileAsync(const char* filePath) {
+    if (!filePath || filePath[0] == '\0') return false;
+
+    // Serialize the busy check-and-set under the module mutex, and REFUSE a load
+    // while a live decode is running. Both the decode task and the load task feed
+    // the same shared decoders_ / result_ objects, and only history_ is mutex-
+    // guarded — so a load concurrent with a decode (or two loads at once, from
+    // the separate BLE-inbound and serial command tasks) corrupts decoder state
+    // and can double-create the load task on one static stack. The plain
+    // `volatile bool loadBusy_` check-then-set was a TOCTOU race across tasks.
+    if (!mutex_ || xSemaphoreTake(mutex_, pdMS_TO_TICKS(50)) != pdTRUE) {
+        ESP_LOGW(TAG, "loadSubFileAsync: busy (could not take mutex)");
+        return false;
+    }
+    if (state_ == PPState::Decoding) {
+        xSemaphoreGive(mutex_);
+        ESP_LOGW(TAG, "loadSubFileAsync: refused — stop live decode first");
+        return false;
+    }
     if (loadBusy_) {
+        xSemaphoreGive(mutex_);
         ESP_LOGW(TAG, "loadSubFileAsync: a load is already running");
         return false;
     }
-    if (!filePath || filePath[0] == '\0') return false;
     loadBusy_ = true;
+    xSemaphoreGive(mutex_);
+
     strncpy(loadPath_, filePath, sizeof(loadPath_) - 1);
     loadPath_[sizeof(loadPath_) - 1] = '\0';
     // Pinned to Core 1 (APP core), like the other RF tasks.
@@ -135,6 +155,10 @@ bool ProtoPirateModule::startDecode(int ccModule, float frequency) {
         return false;
     }
 
+    // Mark running before creating the task so a stopDecode() racing right
+    // after this can't see a stale "not running" and reuse the stack early.
+    decodeTaskRunning_ = true;
+
     // Create decode task (statically allocated), pinned to Core 1 (APP core)
     // so its RF sampling stays off Core 0's BT and watchdog-watched IDLE0.
     taskHandle_ = xTaskCreateStaticPinnedToCore(
@@ -147,6 +171,14 @@ bool ProtoPirateModule::startDecode(int ccModule, float frequency) {
         &taskTcb_,
         1  // APP_CPU
     );
+
+    if (taskHandle_ == nullptr) {
+        decodeTaskRunning_ = false;
+        CC1101Worker::stopProtoPirateRX(ccModule);
+        activeModule_ = -1;
+        ESP_LOGE(TAG, "Failed to create decode task");
+        return false;
+    }
 
     state_ = PPState::Decoding;
     signalCount_ = 0;
@@ -161,10 +193,22 @@ void ProtoPirateModule::stopDecode() {
 
     stopRequested_ = true;
 
-    // Wait for task to finish
+    // Wait for the task to ACTUALLY exit before the static stack/TCB can be
+    // reused by a later startDecode(). The loop polls every 10 ms but can block
+    // much longer inside feedSamplesToDecoders()->saveRawCapture() (an SD write),
+    // so a fixed 100 ms delay was not enough — emulate() calls stopDecode() then
+    // startDecode() and could recreate the task on a still-live stack. Poll the
+    // run flag up to ~3 s (SD writes finish well inside that).
     if (taskHandle_) {
-        // Give the task time to see stopRequested_ and exit
-        vTaskDelay(pdMS_TO_TICKS(100));
+        const int maxWaitMs = 3000;
+        int waited = 0;
+        while (decodeTaskRunning_ && waited < maxWaitMs) {
+            vTaskDelay(pdMS_TO_TICKS(10));
+            waited += 10;
+        }
+        if (decodeTaskRunning_) {
+            ESP_LOGW(TAG, "Decode task did not exit within %d ms", maxWaitMs);
+        }
         taskHandle_ = nullptr;
     }
 
@@ -189,7 +233,10 @@ void ProtoPirateModule::clearHistory() {
 
 void ProtoPirateModule::decodeTask(void* param) {
     auto* self = static_cast<ProtoPirateModule*>(param);
+    self->decodeTaskRunning_ = true;
     self->processLoop();
+    // Clear BEFORE vTaskDelete so stopDecode() can safely reuse the static stack.
+    self->decodeTaskRunning_ = false;
     vTaskDelete(nullptr);
 }
 
@@ -278,9 +325,13 @@ void ProtoPirateModule::processLoop() {
     ESP_LOGI(TAG, "Decode task exiting (signals captured: %lu)", (unsigned long)signalCount_);
 }
 
-void ProtoPirateModule::feedSamplesToDecoders(const std::vector<unsigned long>& samples) {
+void ProtoPirateModule::feedSamplesToDecoders(const std::vector<unsigned long>& samples,
+                                              bool startLevel, bool saveRaw) {
     // Samples alternate: HIGH duration, LOW duration, HIGH, LOW, ...
-    bool level = true;  // First sample is HIGH
+    // startLevel is the level of samples[0] (true=HIGH). Live captures start
+    // HIGH; a .sub may start LOW (see loadSubFile), and feeding the wrong
+    // starting level inverts every HIGH/LOW so no level-sensitive decoder syncs.
+    bool level = startLevel;
     bool anyDecoded = false;
 
     for (size_t i = 0; i < samples.size(); i++) {
@@ -319,7 +370,9 @@ void ProtoPirateModule::feedSamplesToDecoders(const std::vector<unsigned long>& 
     // FCA/Ram fob) can be saved for later analysis or replay. It announces itself
     // as a recording so the app lists it with no app change.
     std::string savedPath;
-    saveRawCapture(samples, savedPath);
+    if (saveRaw) {
+        saveRawCapture(samples, savedPath);
+    }
 
     // No decoder recognized the signal — still surface it to the app so the user
     // sees that something WAS captured (e.g. an unsupported make such as a
@@ -567,18 +620,30 @@ bool ProtoPirateModule::loadSubFile(const char* filePath) {
     size_t totalPulses = 0;
     bool capped = false;
 
+    // The level of the FIRST pulse in the file. streamRawData reports each pulse
+    // as (magnitude, pinState) where pinState = (original value was positive) =
+    // HIGH. A Flipper RAW .sub may begin on EITHER level; the sign in RAW_Data is
+    // authoritative. We feed this to feedSamplesToDecoders as the starting level
+    // so the HIGH/LOW sequence is reconstructed correctly.
+    bool firstLevel = true;
+    bool haveFirst = false;
+
     parser.streamRawData(filePath, [&](int32_t duration_us, bool pinState) {
-        // streamRawData emits SIGNED durations (+HIGH, -LOW). Store the ABSOLUTE
-        // value of EVERY pulse so the HIGH/LOW alternation is preserved by position
-        // (even=HIGH, odd=LOW), exactly as feedSamplesToDecoders expects.
-        // BUGFIX: the old code did `if (duration_us > 0)`, which DROPPED every LOW
-        // pulse and fed the decoders a mangled half-signal — so Load-.sub never
-        // actually decoded anything.
-        (void)pinState;
+        // streamRawData reports a positive magnitude plus the pulse's true level
+        // in pinState. Store the magnitude of EVERY pulse so the HIGH/LOW
+        // alternation is preserved by position, and remember the first pulse's
+        // level so the parity isn't assumed.
+        // BUGFIX 1: the old code did `if (duration_us > 0)`, which DROPPED every
+        // LOW pulse and fed the decoders a mangled half-signal.
+        // BUGFIX 2: the code then assumed samples[0] was always HIGH, inverting
+        // every level for any .sub that starts LOW (most RAW captures) — so
+        // level-sensitive decoders never synced and Load-.sub decoded nothing.
+        uint32_t mag = (duration_us < 0) ? (uint32_t)(-duration_us)
+                                         : (uint32_t)duration_us;
+        if (mag == 0) return;  // never breaks alternation (streamRawData skips 0s)
+        if (!haveFirst) { firstLevel = pinState; haveFirst = true; }
         if (samples.size() < MAX_LOAD_SAMPLES) {
-            uint32_t mag = (duration_us < 0) ? (uint32_t)(-duration_us)
-                                             : (uint32_t)duration_us;
-            if (mag > 0) samples.push_back((unsigned long)mag);
+            samples.push_back((unsigned long)mag);
         } else {
             capped = true;
         }
@@ -599,15 +664,19 @@ bool ProtoPirateModule::loadSubFile(const char* filePath) {
     int pos = 0;
     size_t n = std::min(samples.size(), (size_t)16);
     for (size_t i = 0; i < n && pos < 150; i++) {
+        // Sign reflects the real level: samples[0] is firstLevel, then alternates.
+        bool high = ((i % 2) == 0) ? firstLevel : !firstLevel;
         pos += snprintf(dbg + pos, sizeof(dbg) - pos, "%s%lu",
-                        (i % 2 == 0) ? "+" : "-",
+                        high ? "+" : "-",
                         samples[i]);
     }
     ESP_LOGI(TAG, "loadSubFile: %zu samples, pulses: %s%s",
              samples.size(), dbg, samples.size() > 16 ? "..." : "");
 
-    // Feed to decoders exactly as we do for ISR-captured signals
-    feedSamplesToDecoders(samples);
+    // Feed to decoders exactly as we do for ISR-captured signals, but with the
+    // real starting level from the file (not an assumed HIGH) so parity is right.
+    // saveRaw=false: the file is already on the SD card, so don't write a copy.
+    feedSamplesToDecoders(samples, firstLevel, /*saveRaw=*/false);
 
     // Check if any decoder found a match (getResult has valid data)
     // We look for results that were already notified during feedSamplesToDecoders
@@ -1040,6 +1109,12 @@ bool ProtoPirateModule::forwardSelfTest(char* msg, size_t msgLen) {
             // AUT64 key bytes MUST be nibbles (< 16) per the cipher's validation.
             for (int i = 0; i < 8; i++) { sk.key[i] = (uint8_t)(i + 1); sk.pbox[i] = pb[i]; }
             for (int i = 0; i < 16; i++) sk.sbox[i] = sb[i];
+            // Snapshot the real AUT64 key slots so this synthetic test key does not
+            // permanently clobber them (it previously left real VAG type-1/3/4
+            // decoding broken until reboot). Restored after the VAG block below.
+            const bool savedAutLoaded = PPVag::aut64KeysLoaded();
+            const aut64::Key savedAutKeys[3] = {
+                PPVag::getAut64Key(0), PPVag::getAut64Key(1), PPVag::getAut64Key(2) };
             PPVag::setAut64Key(0, sk);
             PPVag::setAut64Key(1, sk);
             PPVag::setAut64Key(2, sk);  // all slots valid (case 3/4 tries 2,1,0)
@@ -1103,6 +1178,13 @@ bool ProtoPirateModule::forwardSelfTest(char* msg, size_t msgLen) {
                      t2data ? "P" : "F", t2rf ? "P" : "F",
                      audata ? "P" : "F", aurf ? "P" : "F", t34rf ? "P" : "F");
             allOk = allOk && t2data && t2rf && autInv && audata && aurf && t34rf;
+
+            // Restore the AUT64 key slots (and the loaded flag) to whatever was
+            // present before the self-test overwrote them with the synthetic key.
+            PPVag::setAut64Key(0, savedAutKeys[0]);
+            PPVag::setAut64Key(1, savedAutKeys[1]);
+            PPVag::setAut64Key(2, savedAutKeys[2]);
+            PPVag::setAut64KeysLoaded(savedAutLoaded);
         }
     }
 

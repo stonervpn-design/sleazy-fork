@@ -155,6 +155,14 @@ public:
         }
     }
 
+    // Snapshot/restore accessors so a temporary override (e.g. the forward
+    // self-test) can be undone without permanently clobbering loaded keys.
+    static bool aut64KeysLoaded() { return aut64KeysLoaded_; }
+    static aut64::Key getAut64Key(uint8_t index) {
+        return (index < 3) ? aut64Keys_[index] : aut64::Key{};
+    }
+    static void setAut64KeysLoaded(bool loaded) { aut64KeysLoaded_ = loaded; }
+
     bool feed(bool level, uint32_t duration) override {
         uint32_t diff;
 
