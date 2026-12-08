@@ -66,7 +66,7 @@
 <body>
 <main>
   <img class="banner" src="banner.png" alt="Sleazy Crow" onerror="this.remove()">
-  <h1>Sleazy Crow <code>v{{VERSION}}</code></h1>
+  <h1>Sleazy Crow <code>v2.3.6-beta</code></h1>
   <p class="sub">Community fork of <a href="https://github.com/Senape3000/EvilCrowRF-V2">Senape3000's EvilCrowRF-V2</a> firmware for the Evil Crow RF V2 — a pocket sub-GHz and 2.4 GHz radio tool, driven from an Android app over Bluetooth, with reliability fixes and its own features on top.</p>
 
   <section class="warn">
@@ -116,10 +116,10 @@
     <p>The app controls the Crow over Bluetooth. It installs as its own app ("Sleazy Crow"),
     next to the official EvilCrow RF app, so you can keep both. (The official app also works with this firmware.)</p>
     <div class="actions">
-      <a class="btn" href="{{APK_URL}}">Download {{APK}}</a>
+      <a class="btn" href="{{APK_URL}}">Download SleazyCrow-2.3.5-beta.apk</a>
     </div>
     <ol>
-      <li>On your Android phone, tap the download button above to get <code>{{APK}}</code>.</li>
+      <li>On your Android phone, tap the download button above to get <code>SleazyCrow-2.3.5-beta.apk</code>.</li>
       <li>Open the downloaded file (from the notification or your Files app).</li>
       <li>If Android warns about installing from this source, tap <b>Settings</b> and allow
           "Install unknown apps" for your browser or Files app, then go back and install.</li>
@@ -128,9 +128,9 @@
     <h3>Prefer to install from a computer?</h3>
     <p><b>Easiest — copy the file over USB:</b></p>
     <ol>
-      <li>On the computer, download <code>{{APK}}</code> (the button above, or the releases page).</li>
+      <li>On the computer, download <code>SleazyCrow-2.3.5-beta.apk</code> (the button above, or the releases page).</li>
       <li>Connect the phone by USB and set it to <b>File transfer</b> mode (swipe down and tap the USB notification to choose it).</li>
-      <li>Copy <code>{{APK}}</code> onto the phone, e.g. into its <b>Download</b> folder.</li>
+      <li>Copy <code>SleazyCrow-2.3.5-beta.apk</code> onto the phone, e.g. into its <b>Download</b> folder.</li>
       <li>On the phone, open <b>Files</b>, tap the <code>.apk</code>, allow "Install unknown apps" if asked, then install.</li>
     </ol>
     <p><b>For developers — <code>adb</code>:</b></p>
@@ -138,7 +138,7 @@
       <li>Install Android <b>platform-tools</b> (adb) on the computer.</li>
       <li>On the phone, enable <b>Developer options &rarr; USB debugging</b>.</li>
       <li>Connect by USB, accept the "Allow USB debugging" prompt, then run:
-          <code>adb install {{APK}}</code></li>
+          <code>adb install SleazyCrow-2.3.5-beta.apk</code></li>
     </ol>
     <p class="muted">All releases and checksums are on the
     <a href="https://github.com/DaGromflomite/SleazyCrow/releases">Sleazy Crow releases page</a>.</p>
@@ -195,7 +195,7 @@ esptool --chip esp32 --baud 921600 write-flash 0x1000 bootloader.bin 0x8000 part
 {{MD5_ROWS}}
     </table>
     </div>
-    <p class="muted">Built from <a href="https://github.com/DaGromflomite/SleazyCrow">DaGromflomite/SleazyCrow</a> commit <code>{{COMMIT}}</code> with PlatformIO (Arduino core 3.2.1 / ESP-IDF 5.4.2, NimBLE-Arduino 1.4.3). DIO 40 MHz, 4 MB. Accepts all ESP32 chip revisions.</p>
+    <p class="muted">Built from <a href="https://github.com/DaGromflomite/SleazyCrow">DaGromflomite/SleazyCrow</a> commit <code>a966400</code> with PlatformIO (Arduino core 3.2.1 / ESP-IDF 5.4.2, NimBLE-Arduino 1.4.3). DIO 40 MHz, 4 MB. Accepts all ESP32 chip revisions.</p>
   </section>
 
   <footer class="muted">
@@ -210,7 +210,7 @@ esptool --chip esp32 --baud 921600 write-flash 0x1000 bootloader.bin 0x8000 part
   // Pre-fill the GitHub issue so testers report the same fields.
   (function () {
     var body = [
-      "**Sleazy Crow version:** {{VERSION}}",
+      "**Sleazy Crow version:** 2.3.6-beta",
       "",
       "**Chip / board revision** (from the flasher or esptool log, if you saw it):",
       "**Where you bought your Crow:**",
@@ -232,7 +232,7 @@ esptool --chip esp32 --baud 921600 write-flash 0x1000 bootloader.bin 0x8000 part
       "```"
     ].join("\n");
     document.getElementById("report").href = "https://github.com/DaGromflomite/SleazyCrow/issues/new"
-      + "?title=" + encodeURIComponent("[test {{VERSION}}] ")
+      + "?title=" + encodeURIComponent("[test 2.3.6-beta] ")
       + "&body=" + encodeURIComponent(body);
 
     // Pre-fill a feature-request issue.
@@ -248,7 +248,7 @@ esptool --chip esp32 --baud 921600 write-flash 0x1000 bootloader.bin 0x8000 part
       "- [ ] Web flasher / docs",
       "",
       "**Your Crow** (board / chip revision, if relevant):",
-      "**Sleazy Crow version you're on:** {{VERSION}}",
+      "**Sleazy Crow version you're on:** 2.3.6-beta",
       "",
       "**Anything else** (links, similar tools, example files):",
       ""

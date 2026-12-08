@@ -1,0 +1,15 @@
+{
+  "name": "Sleazy Crow",
+  "version": "2.3.6-beta",
+  "home_assistant_domain": "",
+  "funding_url": "",
+  "new_install_prompt_erase": false,
+  "builds": [
+    {
+      "chipFamily": "ESP32",
+      "parts": [
+        { "path": "SleazyCrow-2.3.6-beta.factory.bin", "offset": 0 }
+      ]
+    }
+  ]
+}
