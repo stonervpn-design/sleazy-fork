@@ -20,7 +20,14 @@
 // Note: <sstream> moved to CC1101_Worker.cpp — only needed there
 
 // Receive data structure - moved from Recorder.h
-#define MAX_SAMPLES_BUFFER 2048  // Increased for ProtoPirate automotive decoders
+// Per-module edge-capture depth. Each buffer is MAX_SAMPLES_BUFFER * 4 bytes,
+// and there are CC1101_NUM_MODULES (2) of them, living in static .bss (see the
+// ISR/cache-safety note on ReceivedSamples). At 2048 the two buffers overflowed
+// the ESP32 dram0 segment by ~1 KB once the firmware finally linked. 1536 keeps
+// solid DRAM headroom; the streaming decoders (ProtoPirate/TPMS) drain the buffer
+// continuously so they are unaffected, and 1536 samples is still ~0.5 s of a
+// typical OOK/FSK capture — ample for a key fob or gate RAW recording.
+#define MAX_SAMPLES_BUFFER 1536
 
 struct ReceivedSamples
 {
@@ -34,11 +41,30 @@ struct ReceivedSamples
     volatile size_t count;
     volatile unsigned long lastReceiveTime;
 
-    ReceivedSamples() : count(0), lastReceiveTime(0) {}
+    // Edge-capture reconstructs each pulse's HIGH/LOW level from its position in
+    // the array (sample[0] == firstLevel, then strictly alternating). Two extra
+    // volatiles keep that reconstruction honest:
+    //  - firstLevel: the TRUE level of sample[0], sampled from GDO0 when capture
+    //    starts (idle OOK line is LOW, so the first pulse is normally HIGH). The
+    //    old code hard-assumed HIGH, inverting every received RAW .sub captured
+    //    while the line was not idle.
+    //  - mergeNext: a sub-minPulse interval is a demodulator glitch. Dropping it
+    //    outright desynced the alternation for the rest of the capture (so the
+    //    saved file replayed inverted/garbled). Instead it is folded into the
+    //    previous sample, and the following same-level interval is folded too
+    //    (mergeNext), so parity is never perturbed.
+    volatile bool firstLevel;       // level of samples[0] (true = HIGH)
+    volatile bool firstLevelValid;  // firstLevel has been sampled this capture
+    volatile bool mergeNext;        // fold the next interval into samples[count-1]
+
+    ReceivedSamples() : count(0), lastReceiveTime(0),
+                        firstLevel(true), firstLevelValid(false), mergeNext(false) {}
 
     inline void reset() {
         count = 0;
         lastReceiveTime = 0;
+        firstLevelValid = false;
+        mergeNext = false;
     }
 };
 

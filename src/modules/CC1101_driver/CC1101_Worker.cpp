@@ -117,18 +117,36 @@ void IRAM_ATTR CC1101Worker::receiveSample(int module)
             // Note: ESP_LOG cannot be used in ISR, so we'll track this differently
         }
         data.count = 0;
+        data.mergeNext = false;
+        data.firstLevelValid = false;  // next edge starts a fresh capture
         portEXIT_CRITICAL_ISR(&CC1101Worker::samplesMuxes[module]);
         return;
     }
 
-    if (duration >= minPulseUs[module] && data.count < MAX_SAMPLES_BUFFER) {
-        // Plain array write — no heap, no exceptions, ISR/cache-safe.
-        data.samples[data.count++] = duration;
-    } else {
-        // Track rejected samples for debugging
-        static volatile int rejectedCount[2] = {0, 0};
-        rejectedCount[module] = rejectedCount[module] + 1;  // Avoid deprecated volatile++
+    // Pending merge: the previous interval was a glitch, so this interval is the
+    // same physical level as the sample before the glitch — fold it in, keeping
+    // the HIGH/LOW alternation intact. Pure RAM arithmetic (ISR/cache-safe).
+    if (data.mergeNext) {
+        if (data.count > 0) data.samples[data.count - 1] += duration;
+        data.mergeNext = false;
+        portEXIT_CRITICAL_ISR(&CC1101Worker::samplesMuxes[module]);
+        return;
     }
+
+    if (duration >= minPulseUs[module]) {
+        if (data.count < MAX_SAMPLES_BUFFER) {
+            // Plain array write — no heap, no exceptions, ISR/cache-safe.
+            data.samples[data.count++] = duration;
+        }
+    } else if (data.count > 0) {
+        // Sub-threshold glitch mid-capture: fold into the current pulse and
+        // absorb the next (same-level) interval too, so the alternation — and
+        // therefore every later pulse's reconstructed sign — stays correct.
+        data.samples[data.count - 1] += duration;
+        data.mergeNext = true;
+    }
+    // (duration < minPulse && count == 0: a glitch before the first real pulse —
+    //  dropped; parity is not established yet so nothing to desync.)
 
     portEXIT_CRITICAL_ISR(&CC1101Worker::samplesMuxes[module]);
 }
@@ -139,7 +157,23 @@ void CC1101Worker::addModuleReceiver(int module)
     removeModuleReceiver(module);
     // Use busy wait instead of vTaskDelay to avoid context issues
     delayMicroseconds(1000); // 1ms delay
-    attachInterruptArg(moduleCC1101State[module].getInputPin(), receiver, reinterpret_cast<void*>(module), CHANGE);
+
+    // Sample the real GDO0 level now, in task context (digitalRead is flash-resident
+    // and must NOT be called from the cache-unsafe edge ISR). The first captured
+    // pulse is the opposite of the current line level: an idle OOK line sits LOW,
+    // so firstLevel resolves to HIGH — matching the Flipper RAW "first value =
+    // carrier-on" convention — while a line already carrying a signal is honored
+    // instead of being hard-assumed HIGH (which silently inverted saved RAW files).
+    int gdo0Pin = moduleCC1101State[module].getInputPin();
+    bool firstHigh = (digitalRead(gdo0Pin) == LOW);
+    portENTER_CRITICAL(&CC1101Worker::samplesMuxes[module]);
+    ReceivedSamples &data = getReceivedData(module);
+    data.firstLevel = firstHigh;
+    data.firstLevelValid = true;
+    data.mergeNext = false;
+    portEXIT_CRITICAL(&CC1101Worker::samplesMuxes[module]);
+
+    attachInterruptArg(gdo0Pin, receiver, reinterpret_cast<void*>(module), CHANGE);
 }
 
 void CC1101Worker::removeModuleReceiver(int module)
@@ -156,8 +190,11 @@ void CC1101Worker::removeModuleReceiver(int module)
 void CC1101Worker::clearReceivedSamples(int module)
 {
     portENTER_CRITICAL(&CC1101Worker::samplesMuxes[module]);
-    getReceivedData(module).count = 0;
-    getReceivedData(module).lastReceiveTime = 0;
+    ReceivedSamples &data = getReceivedData(module);
+    data.count = 0;
+    data.lastReceiveTime = 0;
+    data.firstLevelValid = false;
+    data.mergeNext = false;
     portEXIT_CRITICAL(&CC1101Worker::samplesMuxes[module]);
 }
 
@@ -743,8 +780,11 @@ void CC1101Worker::checkAndSaveRecording(int module) {
     ReceivedSamples &data = getReceivedData(module);
     size_t sampleCount = data.count;
     unsigned long lastReceiveTime = data.lastReceiveTime;
+    // True level of samples[0]; when unknown (e.g. after a mid-capture gap reset)
+    // fall back to HIGH, which is correct for the usual idle-LOW OOK line.
+    bool firstLevelHigh = data.firstLevelValid ? data.firstLevel : true;
     portEXIT_CRITICAL(&samplesMuxes[module]);
-    
+
     if (sampleCount < MIN_SAMPLE) {
         return;  // Not enough samples yet
     }
@@ -913,8 +953,8 @@ void CC1101Worker::checkAndSaveRecording(int module) {
             }
         }
         
-        // Also save RAW data as fallback
-        file.println("RAW_Data: ");
+        // Also save RAW data as fallback (single, well-formed RAW_Data line —
+        // the earlier code emitted an extra empty "RAW_Data: " line here).
         file.print("RAW_Data: ");
     } else {
         file.println("RAW");
@@ -936,10 +976,17 @@ void CC1101Worker::checkAndSaveRecording(int module) {
         }
         portEXIT_CRITICAL(&samplesMuxes[module]);
         
-        // Write chunk to file
+        // Write chunk to file. The sign encodes the real pulse level: samples[0]
+        // is firstLevelHigh, and the level strictly alternates from there. '+'
+        // (no minus) = HIGH/carrier-on, '-' = LOW/gap — matching the Flipper
+        // RAW_Data convention the replay parser reads back.
         for (size_t i = 0; i < chunkSize; i++) {
-            if (offset + i > 0) {
-                file.print((offset + i) % 2 == 1 ? " -" : " ");
+            size_t idx = offset + i;
+            bool high = ((idx % 2) == 0) ? firstLevelHigh : !firstLevelHigh;
+            if (idx > 0) {
+                file.print(high ? " " : " -");
+            } else if (!high) {
+                file.print("-");  // very first value is LOW
             }
             file.print(chunk[i]);
         }

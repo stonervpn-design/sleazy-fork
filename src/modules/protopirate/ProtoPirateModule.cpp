@@ -207,7 +207,15 @@ void ProtoPirateModule::stopDecode() {
             waited += 10;
         }
         if (decodeTaskRunning_) {
-            ESP_LOGW(TAG, "Decode task did not exit within %d ms", maxWaitMs);
+            // The task is still alive (stuck past 3 s). Do NOT tear down: clearing
+            // state_/taskHandle_ now would let startDecode() recreate the task on
+            // taskStack_/taskTcb_ while the old one is still using them — two tasks
+            // on one static stack = corruption. Leave state_ == Decoding so
+            // startDecode() keeps refusing; the task will set decodeTaskRunning_
+            // false when it finally returns, and a later stopDecode() then cleans
+            // up normally. Safer to stall ProtoPirate than to smash the stack.
+            ESP_LOGW(TAG, "Decode task did not exit within %d ms — deferring teardown", maxWaitMs);
+            return;
         }
         taskHandle_ = nullptr;
     }

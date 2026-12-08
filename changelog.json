@@ -1,6 +1,37 @@
 {
  "firmware": [
   {
+   "version": "2.3.6",
+   "date": "2026-12-08",
+   "tag": "v2.3.6-beta",
+   "changes": [
+    {
+     "type": "fix",
+     "text": "The firmware would not build at all: a key-fob decoder (Peugeot) had a helper named bitSet(), which collides with an Arduino built-in macro of the same name and turned the whole file into garbage at compile time. Renamed it. This is why there was no working build to flash."
+    },
+    {
+     "type": "fix",
+     "text": "Receiving RAW is fixed. The capture only measured the time between radio edges and then guessed each pulse's HIGH/LOW by counting odd/even — so a single short noise glitch mid-capture flipped the HIGH/LOW of every pulse after it, and saved RAW files replayed inverted or garbled. Short glitches are now folded into the surrounding pulse instead of dropped, so the alternation stays correct, and the real line level at the start of capture is measured instead of assumed. Verified with a host test of the pulse logic; still needs confirming over the air on hardware."
+    },
+    {
+     "type": "fix",
+     "text": "Fixed a link failure (RAM overflow): the recent move of the capture buffers into static RAM pushed the build 1 KB over the ESP32's data segment. Buffer depth trimmed to 1536 samples per radio, which still fits long fob/gate captures and leaves RAM headroom."
+    },
+    {
+     "type": "fix",
+     "text": "Brute-force attack could hang forever (and drop Bluetooth) if the nRF jammer grabbed the shared radio bus mid-attack: the per-code frequency retune waited on the bus with no timeout. It now gives up the retune after 2 s instead of blocking."
+    },
+    {
+     "type": "fix",
+     "text": "ProtoPirate decode stop no longer risks reusing a still-running task's stack if the task is stuck in an SD write past the 3 s wait; it now leaves the module alone until that task actually exits rather than tearing it down early."
+    },
+    {
+     "type": "fix",
+     "text": "Hardened the large-file RAW replay parser against malformed bytes (signed-char character checks) to match the fix already made to the small-file parser."
+    }
+   ]
+  },
+  {
    "version": "2.3.5",
    "date": "2026-11-21",
    "tag": "v2.3.5-beta",

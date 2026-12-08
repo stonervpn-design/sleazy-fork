@@ -154,9 +154,18 @@ void BruterModule::setFrequencyCorrected(float target_mhz) {
     if (corrected_mhz == current_mhz) {
         return;
     }
-    // Acquire shared SPI semaphore — setMHZ() writes to the CC1101 over SPI
+    // Acquire shared SPI semaphore — setMHZ() writes to the CC1101 over SPI.
+    // Bounded wait, NOT portMAX_DELAY: this runs once per transmitted code inside
+    // the attack loop, and the nRF jammer can grab and hold this same HSPI mutex
+    // for its whole run. An infinite wait here would hang the attack task forever
+    // (dropping BLE) the moment a jammer starts mid-attack. On timeout, skip this
+    // retune (current_mhz is left unchanged so the next code retries) rather than
+    // block — the attack loop still checks its cancel flags between codes.
     SemaphoreHandle_t spiMutex = ModuleCc1101::getSpiSemaphore();
-    xSemaphoreTake(spiMutex, portMAX_DELAY);
+    if (xSemaphoreTake(spiMutex, pdMS_TO_TICKS(2000)) != pdTRUE) {
+        ESP_LOGW("Bruter", "setFrequencyCorrected: SPI bus busy — skipping retune");
+        return;
+    }
     cc1101.setModul(selectedModule);  // Ensure currentModule targets the selected module
     // CC1101 datasheet: FREQ registers should be written in IDLE state.
     // Auto-calibration (MCSM0=0x18) only occurs on IDLE→TX/RX transitions.

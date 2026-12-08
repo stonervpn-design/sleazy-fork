@@ -41,13 +41,13 @@ public:
 
         if (isShort) {
             if (halfBit_) {
-                if (bitCount_ < MAX_BITS) bitSet(bitCount_++, level ? 1 : 0);
+                if (bitCount_ < MAX_BITS) setBit(bitCount_++, level ? 1 : 0);
                 halfBit_ = false;
             } else {
                 halfBit_ = true;
             }
         } else if (isLong) {
-            if (bitCount_ < MAX_BITS) bitSet(bitCount_++, level ? 1 : 0);
+            if (bitCount_ < MAX_BITS) setBit(bitCount_++, level ? 1 : 0);
             halfBit_ = false;
         } else {
             if (bitCount_ > 0) {
@@ -84,7 +84,11 @@ private:
     static uint8_t bitGet(const uint8_t* buf, int i) {
         return (uint8_t)((buf[i >> 3] >> (i & 7)) & 1U);
     }
-    void bitSet(int i, uint32_t v) {
+    // NOTE: must NOT be named bitSet() — Arduino.h defines bitSet() as a
+    // function-like macro, which rewrites both the declaration and every call
+    // into garbage ("expected unqualified-id" / "lvalue required"). This broke
+    // the whole firmware build whenever this decoder was compiled.
+    void setBit(int i, uint32_t v) {
         if (v & 1U) allBits_[i >> 3] |= (uint8_t)(1U << (i & 7));
         else allBits_[i >> 3] &= (uint8_t)~(1U << (i & 7));
     }

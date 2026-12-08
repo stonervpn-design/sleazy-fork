@@ -107,8 +107,8 @@ bool StreamingPulsePayload::readNextRawDataLine() {
         if (currentLine.startsWith("RAW_Data:")) {
             // Skip "RAW_Data: " prefix
             currentLinePos = 9;
-            while (currentLinePos < currentLine.length() && 
-                   isspace(currentLine[currentLinePos])) {
+            while (currentLinePos < currentLine.length() &&
+                   isspace((unsigned char)currentLine[currentLinePos])) {
                 currentLinePos++;
             }
             
@@ -131,8 +131,8 @@ bool StreamingPulsePayload::parseNextIntFromLine(int32_t& value) {
     }
     
     // Skip whitespace
-    while (currentLinePos < currentLine.length() && 
-           isspace(currentLine[currentLinePos])) {
+    while (currentLinePos < currentLine.length() &&
+           isspace((unsigned char)currentLine[currentLinePos])) {
         currentLinePos++;
     }
     
@@ -151,8 +151,8 @@ bool StreamingPulsePayload::parseNextIntFromLine(int32_t& value) {
     int32_t result = 0;
     bool hasDigits = false;
     
-    while (currentLinePos < currentLine.length() && 
-           isdigit(currentLine[currentLinePos])) {
+    while (currentLinePos < currentLine.length() &&
+           isdigit((unsigned char)currentLine[currentLinePos])) {
         result = result * 10 + (currentLine[currentLinePos] - '0');
         currentLinePos++;
         hasDigits = true;
