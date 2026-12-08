@@ -249,8 +249,18 @@ void taskProcessor(void* pvParameters)
                             clients.notifyAllBinary(NotificationType::SignalSendingError, buffer, sizeof(BinarySignalSendError));
                         }
                     } else {
-                        // Raw transmission
-                        ESP_LOGI(TAG, "Raw transmission not implemented yet");
+                        // Neither a file path nor a binary bit-pattern with data:
+                        // nothing to transmit. Tell the app instead of silently
+                        // dropping the request (file TX uses a filename; raw/binary
+                        // TX uses TransmissionType::Binary + data).
+                        ESP_LOGW(TAG, "Transmit task with no filename and no binary data — rejected");
+                        BinarySignalSendError msg;
+                        msg.module = task.module;
+                        msg.errorCode = 1;
+                        msg.filenameLength = 0;
+                        static uint8_t buffer[sizeof(BinarySignalSendError)];
+                        memcpy(buffer, &msg, sizeof(BinarySignalSendError));
+                        clients.notifyAllBinary(NotificationType::SignalSendingError, buffer, sizeof(BinarySignalSendError));
                     }
                 } break;
                 

@@ -264,15 +264,6 @@ private:
         return true;
     }
 
-    // KIA manufacture key (loaded at init time, default placeholder)
-    static uint64_t kiaMfKey_;
-
-public:
-    /// Set the KIA manufacture key (loaded from keystore)
-    static void setMfKey(uint64_t key) { kiaMfKey_ = key; }
 };
-
-// Static member initialization
-inline uint64_t PPKiaV3V4::kiaMfKey_ = 0;
 
 PP_REGISTER_PROTOCOL(PPKiaV3V4)

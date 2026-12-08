@@ -191,12 +191,28 @@ private:
                 }
                 break;
 
-            case HwButtonAction::ToggleRecording:
-                // TODO: Implement recording toggle when recorder module
-                // exposes a static start/stop interface.
-                ESP_LOGI("ButtonCmd", "Toggle recording — not yet implemented");
-                DeviceControls::ledBlink(2, 100);
+            case HwButtonAction::ToggleRecording: {
+                // Toggle RAW recording using the same CC1101Worker path the app's
+                // Record screen drives. If any module is recording, stop it;
+                // otherwise start on the first idle module at the default preset
+                // (433.92 MHz, OOK 650 kHz — matches the app's record defaults).
+                int recording = -1;
+                for (int m = 0; m < CC1101_NUM_MODULES; ++m) {
+                    if (CC1101Worker::getState(m) == CC1101State::Recording) { recording = m; break; }
+                }
+                if (recording >= 0) {
+                    CC1101Worker::stopRecord(recording);
+                    ESP_LOGI("ButtonCmd", "Recording stopped via button (module %d)", recording);
+                    DeviceControls::ledBlink(1, 200);
+                } else {
+                    int module = CC1101Worker::findFirstIdleModule();
+                    bool ok = (module >= 0) && CC1101Worker::startRecord(
+                        module, 433.92f, MODULATION_ASK_OOK, 2.380371f, 650.0f, 3.79372f, "Ook650");
+                    ESP_LOGI("ButtonCmd", "Recording %s via button", ok ? "started" : "start FAILED");
+                    DeviceControls::ledBlink(ok ? 2 : 5, 100);
+                }
                 break;
+            }
 
             case HwButtonAction::ReplayLast:
                 {

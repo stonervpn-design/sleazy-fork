@@ -81,12 +81,6 @@ bool bruter_init() {
     return bruterModule.setupCC1101();
 }
 
-void bruter_handleCommand(const String& command) {
-    if (command == "BRUTER") {
-        // Placeholder for interactive menu output
-    }
-}
-
 void BruterModule::updatePinsForModule() {
     if (selectedModule == MODULE_1) {
         RF_CS   = CC1101_SS0;

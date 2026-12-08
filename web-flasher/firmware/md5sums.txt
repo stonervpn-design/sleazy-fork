@@ -1,0 +1,5 @@
+b846a71832caddd0dd2cd6981a327c43  bootloader.bin
+cbdc2ee2c371ae973f10c7f473ae8387  partitions.bin
+e6327541e2dc394ca2c3b3280ac0f39f  boot_app0.bin
+94a46b3364fdc41195b9ba0e46d99e03  firmware.bin
+ce8180c3f0b811f0854ba229610d9cc5  SleazyCrow-2.3.6-beta.factory.bin
