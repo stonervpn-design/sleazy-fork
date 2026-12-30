@@ -164,10 +164,16 @@ private:
         // Assemble 16-byte encrypted block from parts
         uint8_t encrypted[16];
         for (int i = 0; i < 8; i++) {
-            // The 128-bit AES ciphertext is the first 128 received bits:
-            // part1Lo_ (bits 0-63) then part2Lo_ (bits 64-127). The old code used
-            // part1Hi_ (always 0 - the 128-bit shift register only holds 64 bits
-            // between resets) and dropped part2Lo_, so AES saw 8 zero bytes.
+            // KNOWN BROKEN: this block does NOT match upstream kia_v6.c and will
+            // not decrypt a real Kia V6 frame. The CRC gate below then rejects it,
+            // so it fails safe (no false positives) but Kia V6 is never recognised.
+            // A faithful re-port must: (1) bit-invert each stored half (~); (2) use
+            // AES block = frame bits [16..143] as part1_high[15:0], part1_low[31:0],
+            // part2_high[31:0], part2_low[31:0], part3[15:0] - the top 16 bits of
+            // part1 are the fx header and are excluded; (3) include part3 (last 16
+            // bits); (4) derive the key with 32-bit word masks 0x84AF25FB /
+            // 0x638766AB, not the XOR_MASK byte arrays below. Requires the real
+            // keystore + on-hardware verification; left as-is pending that re-port.
             encrypted[i]     = (part1Lo_ >> ((7 - i) * 8)) & 0xFF;
             encrypted[8 + i] = (part2Lo_ >> ((7 - i) * 8)) & 0xFF;
         }
