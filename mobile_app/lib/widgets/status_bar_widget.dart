@@ -390,37 +390,6 @@ class _StatusBarWidgetState extends State<StatusBarWidget> {
     );
   }
 
-  IconData _getModuleIcon(int state) {
-    switch (state) {
-      case 0: return Icons.circle_outlined; // Idle
-      case 1: return Icons.sensors; // Detecting
-      case 2: return Icons.radio_button_checked; // Recording
-      case 3: return Icons.send; // Transmitting
-      default: return Icons.help_outline; // Unknown
-    }
-  }
-
-  Color _getModuleColor(int state) {
-    switch (state) {
-      case 0: return AppColors.idle; // Idle
-      case 1: return AppColors.searching; // Detecting
-      case 2: return AppColors.recording; // Recording
-      case 3: return AppColors.transmitting; // Transmitting
-      default: return AppColors.disabledText; // Unknown
-    }
-  }
-
-  String _getModuleStateName(int state) {
-    final l10n = AppLocalizations.of(context)!;
-    switch (state) {
-      case 0: return l10n.stateIdle;
-      case 1: return l10n.stateDetecting;
-      case 2: return l10n.stateRecording;
-      case 3: return l10n.stateTransmitting;
-      default: return l10n.stateUnknown;
-    }
-  }
-
   Color _getModuleColorFromMode(String mode) {
     final statusLower = mode.toLowerCase();
     // For Idle use primaryText (like SD and Heap)

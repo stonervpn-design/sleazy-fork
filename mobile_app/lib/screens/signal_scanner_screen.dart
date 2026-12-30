@@ -32,7 +32,6 @@ class _SignalScannerScreenState extends State<SignalScannerScreen>
   // Dynamic spectrogram state: frequency → current RSSI level (decays over time)
   final Map<double, double> _spectrumLevels = {};
   Timer? _decayTimer;
-  final int _lastSignalCount = 0; // Track signal list changes
 
   // All 18 frequencies matching the firmware's signalDetectionFrequencies[]
   final List<double> _scanFrequencies = [

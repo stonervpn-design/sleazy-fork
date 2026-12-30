@@ -651,25 +651,6 @@ class _TransmitScreenState extends State<TransmitScreen> with TickerProviderStat
     );
   }
   
-  void _showHelpDialog() {
-    showDialog(
-      context: context,
-      builder: (context) => AlertDialog(
-        title: Text(AppLocalizations.of(context)!.transmitScreenHelp),
-        content: SingleChildScrollView(
-          child: Text(
-            AppLocalizations.of(context)!.transmitScreenHelpContent,
-          ),
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.of(context).pop(),
-            child: Text(AppLocalizations.of(context)!.ok),
-          ),
-        ],
-      ),
-    );
-  }
 }
 
 /// Configuration for signal transmission

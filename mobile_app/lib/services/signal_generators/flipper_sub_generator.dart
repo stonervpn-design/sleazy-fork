@@ -6,13 +6,6 @@ import 'base_signal_generator.dart';
 /// Generator for FlipperZero .sub files
 /// Creates files in FlipperZero SubGhz format for Flipper Zero compatibility
 class FlipperSubGenerator extends BaseSignalGenerator {
-  static const List<String> _supportedPresets = [
-    'FuriHalSubGhzPresetOok270Async',
-    'FuriHalSubGhzPresetOok650Async',
-    'FuriHalSubGhzPreset2FSKDev238Async',
-    'FuriHalSubGhzPreset2FSKDev476Async',
-  ];
-  
   static const Map<String, int> _modulationTypes = {
     '2-FSK': 0,
     'GFSK': 1,

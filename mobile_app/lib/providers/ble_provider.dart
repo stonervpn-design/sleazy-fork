@@ -1609,8 +1609,6 @@ class BleProvider extends ChangeNotifier {
   }
   
   // Callback functions for chunks (will be set temporarily)
-  Function(int sessionId, String data)? _onChunkComplete;
-  Function(int sessionId, double progress)? _onChunkProgress;
   
   // Chunked response handling for firmware protocol
   final Map<int, Map<int, Uint8List>> _chunkData = {}; // chunkId -> chunkNumber -> data (allows overwriting duplicates)
@@ -1622,7 +1620,6 @@ class BleProvider extends ChangeNotifier {
   static const Duration _chunkStaleTimeout = Duration(seconds: 2); // Timeout if chunks stop arriving
   
   // Callback for JSON responses
-  Function(dynamic jsonData)? _onJsonReceived;
 
   /// Convert text command to firmware binary protocol
   Uint8List _convertCommandToFirmwareProtocol(String command) {
@@ -2517,13 +2514,6 @@ class BleProvider extends ChangeNotifier {
     if (_txIdleCompleter != null && !_txIdleCompleter!.isCompleted) {
       _txIdleCompleter!.complete();
     }
-  }
-
-  /// Handle mode switch response
-  void _handleModeSwitchResponse(dynamic data) {
-    debugPrint('Mode switch: $data');
-    _log('info', 'Mode switch', details: data.toString());
-    notifyListeners();
   }
 
   /// Handle file system response
@@ -5257,27 +5247,6 @@ class BleProvider extends ChangeNotifier {
     }
     
     return cc1101Modules![moduleIndex]['mode']?.toString() ?? 'Unknown';
-  }
-
-  /// Wait for device response — DEPRECATED, use Completer pattern instead\n  /// Kept only for backward compatibility; should not be used.\n  @Deprecated('Use Completer pattern like _pendingRenameCompleter instead')
-  Future<Map<String, dynamic>?> _waitForResponse() async {
-    final completer = Completer<Map<String, dynamic>?>();
-    
-    // Set timeout
-    Timer timeout = Timer(const Duration(seconds: 10), () {
-      if (!completer.isCompleted) {
-        completer.complete(null);
-      }
-    });
-    
-    try {
-      // In a real implementation, there should be a response waiting mechanism here
-      // For now, return a stub
-      await Future.delayed(const Duration(milliseconds: 100));
-      return {'type': 'success', 'success': true};
-    } finally {
-      timeout.cancel();
-    }
   }
 
   /// Save file to signals directory with chosen name

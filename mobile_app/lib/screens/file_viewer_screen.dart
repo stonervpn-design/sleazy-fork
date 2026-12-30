@@ -326,57 +326,6 @@ class _FileViewerScreenState extends State<FileViewerScreen>
     );
   }
 
-  Widget _buildHexView(String content) {
-    final bytes = content.codeUnits;
-    final hexLines = <String>[];
-    
-    for (int i = 0; i < bytes.length; i += 16) {
-      final lineBytes = bytes.skip(i).take(16).toList();
-      final hexPart = lineBytes
-          .map((b) => b.toRadixString(16).padLeft(2, '0'))
-          .join(' ');
-      final asciiPart = lineBytes
-          .map((b) => b >= 32 && b <= 126 ? String.fromCharCode(b) : '.')
-          .join('');
-      
-      hexLines.add('${i.toRadixString(16).padLeft(8, '0')}: $hexPart | $asciiPart');
-    }
-    
-    return ListView.builder(
-      padding: const EdgeInsets.all(16),
-      itemCount: hexLines.length,
-      itemBuilder: (context, index) {
-        return SelectableText(
-          hexLines[index],
-          style: const TextStyle(
-            fontFamily: 'monospace',
-            fontSize: 12,
-          ),
-        );
-      },
-    );
-  }
-
-  Widget _buildJsonView(String content) {
-    try {
-      final jsonData = jsonDecode(content);
-      final formattedJson = const JsonEncoder.withIndent('  ').convert(jsonData);
-      
-      return SingleChildScrollView(
-        padding: const EdgeInsets.all(16),
-        child: SelectableText(
-          formattedJson,
-          style: const TextStyle(
-            fontFamily: 'monospace',
-            fontSize: 14,
-          ),
-        ),
-      );
-    } catch (e) {
-      return _buildTextView(content);
-    }
-  }
-
   Widget _buildTextView(String content) {
     return SingleChildScrollView(
       padding: const EdgeInsets.all(16),
@@ -660,16 +609,6 @@ class _FileViewerScreenState extends State<FileViewerScreen>
         ],
       ),
     );
-  }
-
-  Widget _buildHexTab() {
-    if (fileContent == null) {
-      return Center(
-        child: Text(AppLocalizations.of(context)!.noContentAvailable),
-      );
-    }
-    
-    return _buildHexView(fileContent!);
   }
 
   Widget _buildRawTab() {

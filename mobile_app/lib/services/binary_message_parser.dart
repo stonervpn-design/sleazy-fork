@@ -1412,9 +1412,6 @@ class BinaryMessageParser {
             },
           };
 
-        default:
-          debugPrint('Unsupported binary message type: 0x${data[0].toRadixString(16)}');
-          return null;
       }
     } catch (e) {
       debugPrint('Error parsing binary message: $e');

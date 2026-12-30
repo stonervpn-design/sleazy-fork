@@ -955,23 +955,6 @@ class _BruteScreenState extends State<BruteScreen> {
     }
   }
 
-  Future<void> _discardSavedState(BuildContext context, BleProvider bleProvider) async {
-    // Discard the saved state by sending a cancel (which clears LittleFS state)
-    try {
-      await bleProvider.sendBruterCancelCommand();
-
-      if (context.mounted) {
-        final notificationProvider = Provider.of<NotificationProvider>(context, listen: false);
-        notificationProvider.showInfo(AppLocalizations.of(context)!.savedStateDiscarded);
-      }
-    } catch (e) {
-      if (context.mounted) {
-        final notificationProvider = Provider.of<NotificationProvider>(context, listen: false);
-        notificationProvider.showError(AppLocalizations.of(context)!.failedToDiscard('$e'));
-      }
-    }
-  }
-
   Future<void> _cancelAttack(BuildContext context, BleProvider bleProvider) async {
     try {
       await bleProvider.sendBruterCancelCommand();

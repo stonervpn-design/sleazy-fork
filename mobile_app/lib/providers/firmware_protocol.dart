@@ -467,11 +467,6 @@ class FirmwareBinaryProtocol {
     return command;
   }
 
-  /// Create a complete command with chunking support
-  static Uint8List _createCommand(int messageType, Uint8List payload) {
-    return _createCommandWithChunking(messageType, 0, payload); // 0 = single packet
-  }
-  
   /// Create enhanced protocol command (matching firmware format)
   static Uint8List _createEnhancedCommand(int messageType, Uint8List payload) {
     // Enhanced format: [Magic:1][Type:1][ChunkID:1][ChunkNum:1][TotalChunks:1][DataLen:2][Data:variable][Checksum:1]
@@ -1348,7 +1343,7 @@ class FirmwareBinaryProtocol {
   }
 
   /// Emulate the NEXT rolling code (0x60 sub 0x0C) — authorized testing.
-  /// Layout: [0x0C][module][repeat][counterDelta:2LE][<emulate PPResult payload>]
+  /// Layout: `[0x0C][module][repeat][counterDelta:2LE][<emulate PPResult payload>]`
   static Uint8List createPPEmulateForwardCommand({
     required int module,
     required int repeat,
