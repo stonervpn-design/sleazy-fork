@@ -583,7 +583,7 @@ class _TransmitScreenState extends State<TransmitScreen> with TickerProviderStat
               keyboardType: TextInputType.number,
               decoration: const InputDecoration(
                 labelText: 'Pulse duration (µs)',
-                hintText: '100',
+                hintText: '100 (max 255)',
                 border: OutlineInputBorder(),
                 prefixIcon: Icon(Icons.timer),
                 suffixText: 'µs',
@@ -591,7 +591,9 @@ class _TransmitScreenState extends State<TransmitScreen> with TickerProviderStat
               onChanged: (value) {
                 final parsed = int.tryParse(value.trim());
                 if (parsed != null && parsed > 0) {
-                  _updateConfig(moduleIndex, config.copyWith(pulseDuration: parsed));
+                  // The firmware packs pulseDuration into a single byte, so cap at 255.
+                  _updateConfig(moduleIndex,
+                      config.copyWith(pulseDuration: parsed > 255 ? 255 : parsed));
                 }
               },
             ),
