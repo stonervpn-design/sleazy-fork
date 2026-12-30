@@ -1047,9 +1047,10 @@ class BuilderApp:
                 )
 
         except Exception as exc:
-            self._log_msg(f"\nEXCEPTION: {exc}\n", "error")
+            err = str(exc)
+            self._log_msg(f"\nEXCEPTION: {err}\n", "error")
             self.root.after(
-                0, lambda: messagebox.showerror("Error", str(exc)),
+                0, lambda: messagebox.showerror("Error", err),
             )
 
         finally:
