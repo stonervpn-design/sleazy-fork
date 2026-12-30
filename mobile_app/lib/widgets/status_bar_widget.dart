@@ -39,13 +39,13 @@ class _StatusBarWidgetState extends State<StatusBarWidget> {
                 color: Theme.of(context).colorScheme.surface,
                 border: Border(
                   bottom: BorderSide(
-                    color: Theme.of(context).dividerColor.withOpacity(0.2),
+                    color: Theme.of(context).dividerColor.withValues(alpha: 0.2),
                     width: 1,
                   ),
                 ),
                 boxShadow: [
                   BoxShadow(
-                    color: AppColors.primaryBackground.withOpacity(0.3),
+                    color: AppColors.primaryBackground.withValues(alpha: 0.3),
                     blurRadius: 4,
                     offset: const Offset(0, 2),
                   ),
@@ -61,7 +61,7 @@ class _StatusBarWidgetState extends State<StatusBarWidget> {
                     width: 1,
                     height: 24,
                     margin: const EdgeInsets.symmetric(horizontal: 8),
-                    color: Theme.of(context).dividerColor.withOpacity(0.3),
+                    color: Theme.of(context).dividerColor.withValues(alpha: 0.3),
                   ),
                   
                   // Right part: notification area
@@ -85,7 +85,7 @@ class _StatusBarWidgetState extends State<StatusBarWidget> {
                 });
               },
               child: Container(
-                color: AppColors.primaryBackground.withOpacity(0.5),
+                color: AppColors.primaryBackground.withValues(alpha: 0.5),
               ),
             ),
           ),
@@ -102,13 +102,13 @@ class _StatusBarWidgetState extends State<StatusBarWidget> {
                 color: Theme.of(context).colorScheme.surface,
                 border: Border(
                   bottom: BorderSide(
-                    color: Theme.of(context).dividerColor.withOpacity(0.2),
+                    color: Theme.of(context).dividerColor.withValues(alpha: 0.2),
                     width: 1,
                   ),
                 ),
                 boxShadow: [
                   BoxShadow(
-                    color: AppColors.primaryBackground.withOpacity(0.4),
+                    color: AppColors.primaryBackground.withValues(alpha: 0.4),
                     blurRadius: 8,
                     offset: const Offset(0, 4),
                   ),
@@ -170,7 +170,7 @@ class _StatusBarWidgetState extends State<StatusBarWidget> {
                     : Icons.bluetooth_disabled,
                 color: bleProvider.isConnected 
                     ? const Color(0xFF42A5F5) // Blue for connected
-                    : const Color(0xFFEF5350).withOpacity(0.5), // Dim red for disconnected
+                    : const Color(0xFFEF5350).withValues(alpha: 0.5), // Dim red for disconnected
                 tooltip: bleProvider.isConnected 
                     ? AppLocalizations.of(context)!.connectedToDevice(bleProvider.connectedDevice?.platformName ?? AppLocalizations.of(context)!.unknown)
                     : AppLocalizations.of(context)!.notConnected,
@@ -267,14 +267,14 @@ class _StatusBarWidgetState extends State<StatusBarWidget> {
                   Icon(
                     Icons.notifications_none,
                     size: 16,
-                    color: Theme.of(context).textTheme.bodyMedium?.color?.withOpacity(0.6),
+                    color: Theme.of(context).textTheme.bodyMedium?.color?.withValues(alpha: 0.6),
                   ),
                   const SizedBox(width: 8),
                   Text(
                     '${notificationProvider.notificationHistory.length}',
                     style: TextStyle(
                       fontSize: 12,
-                      color: Theme.of(context).textTheme.bodyMedium?.color?.withOpacity(0.6),
+                      color: Theme.of(context).textTheme.bodyMedium?.color?.withValues(alpha: 0.6),
                       fontWeight: FontWeight.w500,
                     ),
                   ),
@@ -312,7 +312,7 @@ class _StatusBarWidgetState extends State<StatusBarWidget> {
         builder: (context) => Consumer<NotificationProvider>(
           builder: (context, provider, _) {
             final hasHistory = provider.notificationHistory.isNotEmpty;
-            print('Notification history length: ${provider.notificationHistory.length}, hasHistory: $hasHistory');
+            debugPrint('Notification history length: ${provider.notificationHistory.length}, hasHistory: $hasHistory');
             return Scaffold(
               backgroundColor: Theme.of(context).colorScheme.surface,
               appBar: AppBar(
@@ -340,7 +340,7 @@ class _StatusBarWidgetState extends State<StatusBarWidget> {
                       child: Text(
                         AppLocalizations.of(context)!.noNotifications,
                         style: TextStyle(
-                          color: Theme.of(context).textTheme.bodyMedium?.color?.withOpacity(0.5),
+                          color: Theme.of(context).textTheme.bodyMedium?.color?.withValues(alpha: 0.5),
                         ),
                       ),
                     )
@@ -620,7 +620,7 @@ class _NotificationListItem extends StatelessWidget {
       decoration: BoxDecoration(
         border: Border(
           bottom: BorderSide(
-            color: Theme.of(context).dividerColor.withOpacity(0.2),
+            color: Theme.of(context).dividerColor.withValues(alpha: 0.2),
             width: 0.5,
           ),
         ),
@@ -656,7 +656,7 @@ class _NotificationListItem extends StatelessWidget {
                   timeAgo,
                   style: TextStyle(
                     fontSize: 12,
-                    color: Theme.of(context).textTheme.bodySmall?.color?.withOpacity(0.6),
+                    color: Theme.of(context).textTheme.bodySmall?.color?.withValues(alpha: 0.6),
                   ),
                 ),
               ],

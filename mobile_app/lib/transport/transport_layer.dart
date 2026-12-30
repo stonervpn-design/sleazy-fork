@@ -1,3 +1,5 @@
+import 'package:flutter/foundation.dart';
+
 // Abstract interface for the Flutter transport layer
 abstract class ITransportLayer {
   // Initialize transport layer
@@ -41,7 +43,7 @@ class BLEBinaryTransport implements ITransportLayer {
   
   @override
   Future<bool> initialize() async {
-    print('Initializing BLE Binary Transport');
+    debugPrint('Initializing BLE Binary Transport');
     // BLE initialization goes here
     return true;
   }
@@ -49,11 +51,11 @@ class BLEBinaryTransport implements ITransportLayer {
   @override
   Future<bool> sendData(String data) async {
     if (!_isConnected) {
-      print('Not connected, cannot send data');
+      debugPrint('Not connected, cannot send data');
       return false;
     }
     
-    print('Sending data: ${data.length} bytes');
+    debugPrint('Sending data: ${data.length} bytes');
     
     // Split data into small packets
     int totalChunks = (data.length + MAX_DATA_SIZE - 1) ~/ MAX_DATA_SIZE;
@@ -74,17 +76,17 @@ class BLEBinaryTransport implements ITransportLayer {
       
       // Send packet
       if (!await _sendPacket(packet)) {
-        print('Failed to send packet $chunkNum');
+        debugPrint('Failed to send packet $chunkNum');
         _errors++;
         return false;
       }
       
       // Wait for acknowledgment
       if (!await _waitForACK(chunkId, chunkNum, 1000)) {
-        print('No ACK for packet $chunkNum, retrying');
+        debugPrint('No ACK for packet $chunkNum, retrying');
         // Retry sending
         if (!await _sendPacket(packet)) {
-          print('Retry failed for packet $chunkNum');
+          debugPrint('Retry failed for packet $chunkNum');
           _errors++;
           return false;
         }
@@ -96,7 +98,7 @@ class BLEBinaryTransport implements ITransportLayer {
       await Future.delayed(const Duration(milliseconds: 5));
     }
     
-    print('Data sent successfully: $totalChunks chunks');
+    debugPrint('Data sent successfully: $totalChunks chunks');
     return true;
   }
   
@@ -172,7 +174,7 @@ class BLEBinaryTransport implements ITransportLayer {
   // Send packet
   Future<bool> _sendPacket(List<int> packet) async {
     // Actual BLE send will go here
-    print('Sending packet: ${packet.length} bytes');
+    debugPrint('Sending packet: ${packet.length} bytes');
     return true;
   }
   
@@ -187,13 +189,13 @@ class BLEBinaryTransport implements ITransportLayer {
   // Process received packet
   void _processReceivedPacket(List<int> packet) {
     if (packet.length < PACKET_HEADER_SIZE) {
-      print('Invalid packet size: ${packet.length}');
+      debugPrint('Invalid packet size: ${packet.length}');
       _errors++;
       return;
     }
     
     if (packet[0] != 0xAA) {
-      print('Invalid packet magic: 0x${packet[0].toRadixString(16)}');
+      debugPrint('Invalid packet magic: 0x${packet[0].toRadixString(16)}');
       _errors++;
       return;
     }
@@ -207,7 +209,7 @@ class BLEBinaryTransport implements ITransportLayer {
     // Verify checksum
     int calculatedChecksum = _calculateChecksum(packet, dataLength);
     if (packet[7 + dataLength] != calculatedChecksum) {
-      print('Checksum mismatch for packet $chunkNum');
+      debugPrint('Checksum mismatch for packet $chunkNum');
       _errors++;
       return;
     }
@@ -244,9 +246,9 @@ class BLEBinaryTransport implements ITransportLayer {
       _sendACK(chunkId, chunkNum);
       
     } else if (type == 0x02) { // ACK
-      print('Received ACK for chunk $chunkNum');
+      debugPrint('Received ACK for chunk $chunkNum');
     } else if (type == 0x03) { // NAK
-      print('Received NAK for chunk $chunkNum');
+      debugPrint('Received NAK for chunk $chunkNum');
     }
     
     // Clear old buffers

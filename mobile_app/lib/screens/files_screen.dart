@@ -209,7 +209,7 @@ class _FilesScreenState extends State<FilesScreen> {
                 // File count bar
                 Container(
                   padding: const EdgeInsets.symmetric(horizontal: 12.0, vertical: 4.0),
-                  color: Theme.of(context).colorScheme.surfaceContainerHighest.withOpacity(0.3),
+                  color: Theme.of(context).colorScheme.surfaceContainerHighest.withValues(alpha: 0.3),
                   child: Row(
                     mainAxisAlignment: MainAxisAlignment.center,
                     children: [
@@ -712,7 +712,7 @@ class _FilesScreenState extends State<FilesScreen> {
             successCount++;
           } catch (e) {
             failCount++;
-            print('Failed to delete ${file.name}: $e');
+            debugPrint('Failed to delete ${file.name}: $e');
           }
         }
         
@@ -856,7 +856,7 @@ class _FilesScreenState extends State<FilesScreen> {
               color: AppColors.primaryText,
               fontWeight: FontWeight.w500,
               decoration: TextDecoration.underline,
-              decorationColor: AppColors.primaryText.withOpacity(0.7),
+              decorationColor: AppColors.primaryText.withValues(alpha: 0.7),
             ),
           ),
           onSelected: (int selectedType) {
@@ -1110,7 +1110,7 @@ class _FilesScreenState extends State<FilesScreen> {
           final currentPath = bleProvider.currentPath;
           final pathType = bleProvider.currentPathType;
 
-          print('Upload: currentPath="$currentPath", pathType=$pathType, fileName="$fileName"');
+          debugPrint('Upload: currentPath="$currentPath", pathType=$pathType, fileName="$fileName"');
 
           // Build full path for upload
           String targetPath = fileName;
@@ -1122,7 +1122,7 @@ class _FilesScreenState extends State<FilesScreen> {
             targetPath = '$cleanPath/$fileName';
           }
 
-          print('Upload: targetPath="$targetPath"');
+          debugPrint('Upload: targetPath="$targetPath"');
 
           // Upload file
           final response = await bleProvider.uploadFile(

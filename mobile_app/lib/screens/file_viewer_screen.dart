@@ -88,7 +88,7 @@ class _FileViewerScreenState extends State<FileViewerScreen>
       // based on pathType (0-3=relative, 4-5=absolute)
       String filePath = widget.filePath;
       
-      print('Loading file: path="$filePath", pathType=${widget.pathType}');
+      debugPrint('Loading file: path="$filePath", pathType=${widget.pathType}');
       
       // Read file from ESP (pathType determines how path is interpreted)
       final content = await bleProvider.readFileContent(filePath, pathType: widget.pathType);
@@ -209,7 +209,7 @@ class _FileViewerScreenState extends State<FileViewerScreen>
     try {
       // Convert string to bytes for saving
       final bytes = Uint8List.fromList(utf8.encode(content));
-      print('_saveFileToDevice: Starting save process for file: ${widget.fileItem.name}, size: ${bytes.length} bytes');
+      debugPrint('_saveFileToDevice: Starting save process for file: ${widget.fileItem.name}, size: ${bytes.length} bytes');
       
       // On Android and iOS FilePicker.saveFile requires byte data
       String? outputFile = await FilePicker.platform.saveFile(
@@ -220,13 +220,13 @@ class _FileViewerScreenState extends State<FileViewerScreen>
       );
       
       if (outputFile != null && outputFile.isNotEmpty) {
-        print('_saveFileToDevice: File saved successfully to: $outputFile');
+        debugPrint('_saveFileToDevice: File saved successfully to: $outputFile');
         
         // Verify file actually exists
         final file = File(outputFile);
         if (await file.exists()) {
           final fileSize = await file.length();
-          print('_saveFileToDevice: File verified, size: $fileSize bytes');
+          debugPrint('_saveFileToDevice: File verified, size: $fileSize bytes');
           
           if (mounted) {
             final notificationProvider = Provider.of<NotificationProvider>(context, listen: false);
@@ -245,7 +245,7 @@ class _FileViewerScreenState extends State<FileViewerScreen>
           }
         }
       } else {
-        print('_saveFileToDevice: User cancelled save dialog, copying to clipboard');
+        debugPrint('_saveFileToDevice: User cancelled save dialog, copying to clipboard');
         // If user cancelled save, copy to clipboard
         await Clipboard.setData(ClipboardData(text: content));
         
@@ -255,10 +255,10 @@ class _FileViewerScreenState extends State<FileViewerScreen>
         }
       }
     } catch (e) {
-      print('_saveFileToDevice: Error during save: $e');
+      debugPrint('_saveFileToDevice: Error during save: $e');
       // On error save to Downloads folder as fallback (user-accessible)
       try {
-        print('_saveFileToDevice: Trying fallback to Downloads directory');
+        debugPrint('_saveFileToDevice: Trying fallback to Downloads directory');
         final downloadsDir = await _getDownloadsDirectory();
         final fileName = widget.fileItem.name;
         final file = File('${downloadsDir.path}/$fileName');
@@ -267,7 +267,7 @@ class _FileViewerScreenState extends State<FileViewerScreen>
         // Verify file was actually saved
         if (await file.exists()) {
           final fileSize = await file.length();
-          print('_saveFileToDevice: File saved to Downloads, size: $fileSize bytes');
+          debugPrint('_saveFileToDevice: File saved to Downloads, size: $fileSize bytes');
           
           if (mounted) {
             final notificationProvider = Provider.of<NotificationProvider>(context, listen: false);
@@ -277,7 +277,7 @@ class _FileViewerScreenState extends State<FileViewerScreen>
           throw Exception('File was written but does not exist');
         }
       } catch (e2) {
-        print('_saveFileToDevice: Fallback also failed: $e2');
+        debugPrint('_saveFileToDevice: Fallback also failed: $e2');
         // Last resort - copy to clipboard
         await Clipboard.setData(ClipboardData(text: content));
         
@@ -881,7 +881,7 @@ class _FileViewerScreenState extends State<FileViewerScreen>
                   controller: _tabController,
                   indicatorColor: Theme.of(context).colorScheme.onPrimary,
                   labelColor: Theme.of(context).colorScheme.onPrimary,
-                  unselectedLabelColor: Theme.of(context).colorScheme.onPrimary.withOpacity(0.7),
+                  unselectedLabelColor: Theme.of(context).colorScheme.onPrimary.withValues(alpha: 0.7),
                   labelStyle: const TextStyle(fontSize: 13),
                   labelPadding: const EdgeInsets.symmetric(horizontal: 8),
                   tabs: hasParser ? [

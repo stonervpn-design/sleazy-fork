@@ -94,9 +94,9 @@ class _RecordScreenState extends State<RecordScreen> with TickerProviderStateMix
   void _onRecordedFilesChanged() {
     if (!mounted) return; // Check that widget is still active
     
-    print('_onRecordedFilesChanged called');
+    debugPrint('_onRecordedFilesChanged called');
     final runtimeFiles = _bleProvider?.recordedRuntimeFiles ?? [];
-    print('Runtime files: $runtimeFiles');
+    debugPrint('Runtime files: $runtimeFiles');
 
     // Add new files to local recorded files list
     for (final file in runtimeFiles) {
@@ -108,9 +108,9 @@ class _RecordScreenState extends State<RecordScreen> with TickerProviderStateMix
         fileName = file.toString();
       }
       
-      print('Processing file: $fileName');
+      debugPrint('Processing file: $fileName');
       if (!_currentSessionFiles.contains(fileName)) {
-        print('Adding new file to session: $fileName');
+        debugPrint('Adding new file to session: $fileName');
         setState(() {
           _currentSessionFiles.add(fileName);
           
@@ -118,12 +118,12 @@ class _RecordScreenState extends State<RecordScreen> with TickerProviderStateMix
           final fileObject = _createFileObject(fileName);
           if (!_recordedFiles.any((f) => f.name == fileName)) {
             _recordedFiles.add(fileObject);
-            print('Added to recorded files list: $fileName');
+            debugPrint('Added to recorded files list: $fileName');
           }
         });
       }
     }
-    print('Current recorded files count: ${_recordedFiles.length}');
+    debugPrint('Current recorded files count: ${_recordedFiles.length}');
   }
   
   /// Module state change listener
@@ -230,7 +230,7 @@ class _RecordScreenState extends State<RecordScreen> with TickerProviderStateMix
               setState(() {
                 _selectedModule = currentIndex;
               });
-              print('TabController animation: Progress ${progress.toStringAsFixed(2)}, Module $currentIndex');
+              debugPrint('TabController animation: Progress ${progress.toStringAsFixed(2)}, Module $currentIndex');
             }
           });
           
@@ -259,7 +259,7 @@ class _RecordScreenState extends State<RecordScreen> with TickerProviderStateMix
   void _updateSelectedModule(int index) {
     // Update now happens via TabController listener
     // Keep method for compatibility but don't call setState
-    print('_updateSelectedModule: Changed to module $index (handled by TabController listener)');
+    debugPrint('_updateSelectedModule: Changed to module $index (handled by TabController listener)');
   }
   
   /// Check module state and switch to active (jamming or recording)
@@ -270,7 +270,7 @@ class _RecordScreenState extends State<RecordScreen> with TickerProviderStateMix
     // First check jamming
     for (int i = 0; i < _recordConfigs.length; i++) {
       if (_bleProvider!.isModuleJamming(i)) {
-        print('RecordScreen: Module $i is jamming, switching to module $i and jamming tab');
+        debugPrint('RecordScreen: Module $i is jamming, switching to module $i and jamming tab');
         setState(() {
           _selectedModule = i;
           _selectedActions[i] = ModuleAction.jamming;
@@ -284,7 +284,7 @@ class _RecordScreenState extends State<RecordScreen> with TickerProviderStateMix
     // Then check recording
     for (int i = 0; i < _recordConfigs.length; i++) {
       if (_bleProvider!.isModuleRecording(i)) {
-        print('RecordScreen: Module $i is recording, switching to module $i and recording tab');
+        debugPrint('RecordScreen: Module $i is recording, switching to module $i and recording tab');
         setState(() {
           _selectedModule = i;
           _selectedActions[i] = ModuleAction.recording;
@@ -523,7 +523,7 @@ class _RecordScreenState extends State<RecordScreen> with TickerProviderStateMix
   Widget _buildBusyOverlay() {
     return Positioned.fill(
       child: Container(
-        color: AppColors.primaryBackground.withOpacity(0.9),
+        color: AppColors.primaryBackground.withValues(alpha: 0.9),
         child: Center(
           child: Consumer<BleProvider>(
             builder: (context, bleProvider, child) {
@@ -566,7 +566,7 @@ class _RecordScreenState extends State<RecordScreen> with TickerProviderStateMix
         final isRecording = bleProvider.isModuleRecording(_selectedModule);
         
         // Debug info
-        print('_buildRecordSettingsOverlay: isRecording=$isRecording, _selectedModule=$_selectedModule');
+        debugPrint('_buildRecordSettingsOverlay: isRecording=$isRecording, _selectedModule=$_selectedModule');
         
         // Show overlay only during recording
         if (!isRecording) {
@@ -575,7 +575,7 @@ class _RecordScreenState extends State<RecordScreen> with TickerProviderStateMix
         
         return Positioned.fill(
           child: Container(
-            color: AppColors.logBackground.withOpacity(0.95),
+            color: AppColors.logBackground.withValues(alpha: 0.95),
             child: Center(
               child: SingleChildScrollView(
                 child: Column(
@@ -592,7 +592,7 @@ class _RecordScreenState extends State<RecordScreen> with TickerProviderStateMix
                       width: 50,
                       height: 50,
                       decoration: BoxDecoration(
-                        color: AppColors.recording.withOpacity(0.1),
+                        color: AppColors.recording.withValues(alpha: 0.1),
                         shape: BoxShape.circle,
                         border: Border.all(
                           color: AppColors.recording,
@@ -723,7 +723,7 @@ class _RecordScreenState extends State<RecordScreen> with TickerProviderStateMix
           child: Icon(
             icon,
             size: 16,
-            color: AppColors.primaryText.withOpacity(0.8),
+            color: AppColors.primaryText.withValues(alpha: 0.8),
           ),
         ),
         const SizedBox(width: 4),
@@ -762,7 +762,7 @@ class _RecordScreenState extends State<RecordScreen> with TickerProviderStateMix
           label,
           style: Theme.of(context).textTheme.bodyMedium?.copyWith(
             fontWeight: FontWeight.w500,
-            color: Theme.of(context).colorScheme.onSurface.withOpacity(0.7),
+            color: Theme.of(context).colorScheme.onSurface.withValues(alpha: 0.7),
           ),
         ),
         Text(
@@ -817,12 +817,12 @@ class _RecordScreenState extends State<RecordScreen> with TickerProviderStateMix
                   _selectedModule = index;
                   _hasAutoSwitched = false; // Reset flag on manual switch
                 });
-                print('Tab tap: Changed to module $index');
+                debugPrint('Tab tap: Changed to module $index');
               },
               labelPadding: const EdgeInsets.symmetric(horizontal: 8),
                 indicatorColor: Theme.of(context).colorScheme.primary,
                 labelColor: Theme.of(context).colorScheme.primary,
-                unselectedLabelColor: Theme.of(context).colorScheme.onSurface.withOpacity(0.6),
+                unselectedLabelColor: Theme.of(context).colorScheme.onSurface.withValues(alpha: 0.6),
               tabs: _recordConfigs.asMap().entries.map((entry) {
                 final index = entry.key;
                   return Consumer<BleProvider>(
@@ -939,8 +939,8 @@ class _RecordScreenState extends State<RecordScreen> with TickerProviderStateMix
         final isBusy = _isModuleBusy(moduleIndex, bleProvider);
         
         final selectedAction = _selectedActions[moduleIndex];
-        print('RecordScreen: Module $moduleIndex, isRecording=$isRecording, isJamming=$isJamming, isBusy=$isBusy');
-        print('RecordScreen: Current selected module: $_selectedModule, action: $selectedAction');
+        debugPrint('RecordScreen: Module $moduleIndex, isRecording=$isRecording, isJamming=$isJamming, isBusy=$isBusy');
+        debugPrint('RecordScreen: Current selected module: $_selectedModule, action: $selectedAction');
         
         return SingleChildScrollView(
           padding: const EdgeInsets.all(12.0),
@@ -1121,10 +1121,10 @@ class _RecordScreenState extends State<RecordScreen> with TickerProviderStateMix
       child: Container(
         height: 28,
         decoration: BoxDecoration(
-          color: Theme.of(context).colorScheme.surfaceContainerHighest.withOpacity(0.5),
+          color: Theme.of(context).colorScheme.surfaceContainerHighest.withValues(alpha: 0.5),
           borderRadius: BorderRadius.circular(4),
           border: Border.all(
-            color: Theme.of(context).colorScheme.outline.withOpacity(0.2),
+            color: Theme.of(context).colorScheme.outline.withValues(alpha: 0.2),
             width: 1,
           ),
         ),
@@ -1136,13 +1136,13 @@ class _RecordScreenState extends State<RecordScreen> with TickerProviderStateMix
                   ? Icons.keyboard_arrow_up 
                   : Icons.keyboard_arrow_down,
               size: 16,
-              color: Theme.of(context).colorScheme.onSurface.withOpacity(0.7),
+              color: Theme.of(context).colorScheme.onSurface.withValues(alpha: 0.7),
             ),
             const SizedBox(width: 4),
             Text(
               (config.advancedMode && _isAdvancedExpanded[moduleIndex]) ? AppLocalizations.of(context)!.presets : AppLocalizations.of(context)!.advanced,
               style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                color: Theme.of(context).colorScheme.onSurface.withOpacity(0.7),
+                color: Theme.of(context).colorScheme.onSurface.withValues(alpha: 0.7),
                 fontSize: 11,
               ),
             ),
@@ -1202,7 +1202,7 @@ class _RecordScreenState extends State<RecordScreen> with TickerProviderStateMix
                   Text(
                       '${config.frequency}${AppLocalizations.of(context)!.mhz}, ${config.dataRate}${AppLocalizations.of(context)!.kbaud}',
                       style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                        color: Theme.of(context).colorScheme.onSurface.withOpacity(0.7),
+                        color: Theme.of(context).colorScheme.onSurface.withValues(alpha: 0.7),
                     ),
                   ),
                   ],
@@ -1287,7 +1287,7 @@ class _RecordScreenState extends State<RecordScreen> with TickerProviderStateMix
                              Future.microtask(() {
                                if (mounted) {
                                    _updateConfig(moduleIndex, config.copyWith(frequency: closestFreq));
-                                   print('Updated frequency to ${closestFreq}MHz for module $moduleIndex');
+                                   debugPrint('Updated frequency to ${closestFreq}MHz for module $moduleIndex');
                                  }
                                });
                              }
@@ -1376,7 +1376,7 @@ class _RecordScreenState extends State<RecordScreen> with TickerProviderStateMix
                        ),
                        tooltip: isSearching ? AppLocalizations.of(context)!.stopFrequencySearch : AppLocalizations.of(context)!.searchForFrequency,
                        style: IconButton.styleFrom(
-                         backgroundColor: isSearching ? AppColors.error.withOpacity(0.1) : null,
+                         backgroundColor: isSearching ? AppColors.error.withValues(alpha: 0.1) : null,
                ),
                      );
                    },
@@ -1495,7 +1495,7 @@ class _RecordScreenState extends State<RecordScreen> with TickerProviderStateMix
       builder: (context, bleProvider, child) {
         // Update local list when recordedRuntimeFiles changes
         final runtimeFiles = bleProvider.recordedRuntimeFiles;
-        print('_buildModuleFilesList: Module $moduleIndex, runtimeFiles count: ${runtimeFiles.length}');
+        debugPrint('_buildModuleFilesList: Module $moduleIndex, runtimeFiles count: ${runtimeFiles.length}');
         
         // Filter files by module
         final moduleFiles = <dynamic>[];
@@ -1518,31 +1518,31 @@ class _RecordScreenState extends State<RecordScreen> with TickerProviderStateMix
                 dateCreated = DateTime.tryParse(file['date']);
               }
             } catch (e) {
-              print('Error parsing date for file $fileName: $e');
+              debugPrint('Error parsing date for file $fileName: $e');
             }
           }
                   
-          print('_buildModuleFilesList: Processing file: $fileName for module $moduleIndex');
+          debugPrint('_buildModuleFilesList: Processing file: $fileName for module $moduleIndex');
           
           // Check if file belongs to this module
           if (_isFileFromModule(fileName, moduleIndex)) {
-            print('_buildModuleFilesList: File $fileName belongs to module $moduleIndex');
+            debugPrint('_buildModuleFilesList: File $fileName belongs to module $moduleIndex');
             final fileObject = _createFileObject(fileName, dateCreated: dateCreated);
             if (!moduleFiles.any((f) => f.name == fileName)) {
               moduleFiles.add(fileObject);
-              print('_buildModuleFilesList: Added file $fileName to module $moduleIndex list');
+              debugPrint('_buildModuleFilesList: Added file $fileName to module $moduleIndex list');
             }
           } else {
-            print('_buildModuleFilesList: File $fileName does NOT belong to module $moduleIndex');
+            debugPrint('_buildModuleFilesList: File $fileName does NOT belong to module $moduleIndex');
           }
         }
         
-        print('_buildModuleFilesList: Module $moduleIndex has ${moduleFiles.length} files');
+        debugPrint('_buildModuleFilesList: Module $moduleIndex has ${moduleFiles.length} files');
         
         // Debug info about files
         for (int i = 0; i < moduleFiles.length; i++) {
           final file = moduleFiles[i];
-          print('_buildModuleFilesList: File $i: name="${file.name}", size=${file.size}, isDirectory=${file.isDirectory}');
+          debugPrint('_buildModuleFilesList: File $i: name="${file.name}", size=${file.size}, isDirectory=${file.isDirectory}');
         }
         
         return Column(
@@ -1583,7 +1583,7 @@ class _RecordScreenState extends State<RecordScreen> with TickerProviderStateMix
   /// Determines if a file belongs to the specified module by filename
   /// Filename format: m{module}_{frequency}_{modulation}_{bandwidth}_{random}.sub
   bool _isFileFromModule(String fileName, int moduleIndex) {
-    print('_isFileFromModule: Checking file "$fileName" for module $moduleIndex');
+    debugPrint('_isFileFromModule: Checking file "$fileName" for module $moduleIndex');
     
     // Check filename format: m{module}_...
     final regex = RegExp(r'^m(\d+)_');
@@ -1591,11 +1591,11 @@ class _RecordScreenState extends State<RecordScreen> with TickerProviderStateMix
     
     if (match != null) {
       final fileModule = int.tryParse(match.group(1) ?? '');
-      print('_isFileFromModule: File module: $fileModule, requested module: $moduleIndex');
+      debugPrint('_isFileFromModule: File module: $fileModule, requested module: $moduleIndex');
       return fileModule == moduleIndex;
     }
     
-    print('_isFileFromModule: File "$fileName" does not match pattern m{module}_...');
+    debugPrint('_isFileFromModule: File "$fileName" does not match pattern m{module}_...');
     return false;
   }
   
@@ -1624,7 +1624,7 @@ class _RecordScreenState extends State<RecordScreen> with TickerProviderStateMix
                 dateCreated = DateTime.tryParse(file['date']);
               }
             } catch (e) {
-              print('Error parsing date for file $fileName: $e');
+              debugPrint('Error parsing date for file $fileName: $e');
             }
           }
                   
@@ -1708,7 +1708,7 @@ class _RecordScreenState extends State<RecordScreen> with TickerProviderStateMix
                     fileDate = DateTime.fromMillisecondsSinceEpoch(runtimeFile['date'] * 1000);
                   }
                 } catch (e) {
-                  print('Error parsing date for file ${file.name}: $e');
+                  debugPrint('Error parsing date for file ${file.name}: $e');
                 }
                 break;
               }

@@ -550,10 +550,10 @@ class _SignalScannerScreenState extends State<SignalScannerScreen>
                                   gradient: LinearGradient(
                                     begin: Alignment.bottomCenter,
                                     end: Alignment.topCenter,
-                                    colors: [color.withOpacity(0.6), color],
+                                    colors: [color.withValues(alpha: 0.6), color],
                                   ),
                                   boxShadow: pct > 0.15
-                                      ? [BoxShadow(color: color.withOpacity(0.4), blurRadius: 6)]
+                                      ? [BoxShadow(color: color.withValues(alpha: 0.4), blurRadius: 6)]
                                       : null,
                                 ),
                               ),

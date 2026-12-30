@@ -65,7 +65,7 @@ class _DirectoryTreeWidgetState extends State<DirectoryTreeWidget> {
             ),
             decoration: BoxDecoration(
               color: isSelected
-                  ? Theme.of(context).colorScheme.primary.withOpacity(0.1)
+                  ? Theme.of(context).colorScheme.primary.withValues(alpha: 0.1)
                   : Colors.transparent,
               borderRadius: BorderRadius.circular(4.0),
             ),
@@ -123,7 +123,7 @@ class _DirectoryTreeWidgetState extends State<DirectoryTreeWidget> {
             padding: const EdgeInsets.symmetric(horizontal: 8.0, vertical: 12.0),
             decoration: BoxDecoration(
               color: widget.selectedPath == '/'
-                  ? Theme.of(context).colorScheme.primary.withOpacity(0.1)
+                  ? Theme.of(context).colorScheme.primary.withValues(alpha: 0.1)
                   : Colors.transparent,
               borderRadius: BorderRadius.circular(4.0),
             ),
@@ -156,7 +156,7 @@ class _DirectoryTreeWidgetState extends State<DirectoryTreeWidget> {
             child: Text(
               AppLocalizations.of(context)!.noSubdirectories,
               style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                color: Theme.of(context).colorScheme.onSurface.withOpacity(0.5),
+                color: Theme.of(context).colorScheme.onSurface.withValues(alpha: 0.5),
               ),
             ),
           ),
