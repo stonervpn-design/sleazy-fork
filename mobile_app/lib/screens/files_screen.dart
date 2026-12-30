@@ -7,6 +7,7 @@ import 'package:path_provider/path_provider.dart';
 import 'dart:io';
 import 'dart:convert';
 import 'dart:typed_data';
+import '../services/file_download_helper.dart';
 import '../providers/ble_provider.dart';
 import '../providers/notification_provider.dart';
 import '../providers/log_provider.dart';
@@ -361,115 +362,23 @@ class _FilesScreenState extends State<FilesScreen> {
   }
 
   void _downloadFile(BuildContext context, dynamic file, BleProvider bleProvider) async {
-    try {
-      // Build full file path considering current directory
-      String fullPath;
-      if (bleProvider.currentPath == '/' || bleProvider.currentPath.isEmpty) {
-        fullPath = file.name;
-      } else {
-        fullPath = '${bleProvider.currentPath}/${file.name}';
-      }
-      
-      // Download file from ESP
-      final content = await bleProvider.downloadFile(fullPath);
-      
-      if (content != null && context.mounted) {
-        // Save file to device
-        await _saveFileToDevice(context, content, file.name);
-      } else if (context.mounted) {
-        final l10n = AppLocalizations.of(context)!;
-        _showErrorSnackBar(l10n.downloadFailedNoContent);
-      }
-    } catch (e) {
-      if (context.mounted) {
-        final l10n = AppLocalizations.of(context)!;
-        _showErrorSnackBar(l10n.downloadFailed(e.toString()));
-      }
+    // Build full file path considering current directory
+    String fullPath;
+    if (bleProvider.currentPath == '/' || bleProvider.currentPath.isEmpty) {
+      fullPath = file.name;
+    } else {
+      fullPath = '${bleProvider.currentPath}/${file.name}';
     }
-  }
 
-  Future<void> _saveFileToDevice(BuildContext context, String content, String fileName) async {
-    try {
-      // Convert string to bytes for saving
-      final bytes = Uint8List.fromList(utf8.encode(content));
-      print('_saveFileToDevice: Starting save process for file: $fileName, size: ${bytes.length} bytes');
-      
-      // On Android and iOS, FilePicker.saveFile requires passing bytes
-      final l10n = AppLocalizations.of(context)!;
-      String? outputFile = await FilePicker.platform.saveFile(
-        dialogTitle: l10n.saveFileAs,
-        fileName: fileName,
-        bytes: bytes, // Pass bytes for Android/iOS
-        allowedExtensions: null,
-      );
-      
-      if (outputFile != null && outputFile.isNotEmpty) {
-        print('_saveFileToDevice: File saved successfully to: $outputFile');
-        
-        // Check that the file actually exists
-        final file = File(outputFile);
-        if (await file.exists()) {
-          final fileSize = await file.length();
-          print('_saveFileToDevice: File verified, size: $fileSize bytes');
-          
-          if (context.mounted) {
-            final l10n = AppLocalizations.of(context)!;
-            _showSuccessSnackBar(l10n.fileSaved(outputFile));
-          }
-        } else {
-          // On some platforms FilePicker saves the file itself, check after a small delay
-          await Future.delayed(const Duration(milliseconds: 100));
-          if (await file.exists()) {
-            if (context.mounted) {
-              final l10n = AppLocalizations.of(context)!;
-              _showSuccessSnackBar(l10n.fileSaved(outputFile));
-            }
-          } else {
-            throw Exception('File was not created at path: $outputFile');
-          }
-        }
-      } else {
-        print('_saveFileToDevice: User cancelled save dialog, copying to clipboard');
-        // If user cancelled, copy to clipboard
-        await Clipboard.setData(ClipboardData(text: content));
-        
-        if (context.mounted) {
-          final l10n = AppLocalizations.of(context)!;
-          _showInfoSnackBar(l10n.fileContentCopiedToClipboard);
-        }
-      }
-    } catch (e) {
-      print('_saveFileToDevice: Error during save: $e');
-      // On error try to save to Documents as fallback
-      try {
-        print('_saveFileToDevice: Trying fallback to Documents directory');
-        final directory = await getApplicationDocumentsDirectory();
-        final file = File('${directory.path}/$fileName');
-        await file.writeAsString(content);
-        
-        // Check that the file was actually saved
-        if (await file.exists()) {
-          final fileSize = await file.length();
-          print('_saveFileToDevice: File saved to Documents, size: $fileSize bytes');
-          
-          if (context.mounted) {
-            final l10n = AppLocalizations.of(context)!;
-            _showSuccessSnackBar(l10n.fileSavedToDocuments(file.path));
-          }
-        } else {
-          throw Exception('File was written but does not exist');
-        }
-      } catch (e2) {
-        print('_saveFileToDevice: Fallback also failed: $e2');
-        // Last resort - copy to clipboard
-        await Clipboard.setData(ClipboardData(text: content));
-        
-        if (context.mounted) {
-          final l10n = AppLocalizations.of(context)!;
-          _showErrorSnackBar(l10n.couldNotSaveFile(e.toString()));
-        }
-      }
-    }
+    await downloadAndSaveFile(
+      context,
+      bleProvider,
+      fullPath,
+      file.name,
+      onSuccess: _showSuccessSnackBar,
+      onError: _showErrorSnackBar,
+      onInfo: _showInfoSnackBar,
+    );
   }
 
   void _copyFile(BuildContext context, dynamic file, BleProvider bleProvider) async {

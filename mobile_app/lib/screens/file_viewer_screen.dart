@@ -393,7 +393,33 @@ class _FileViewerScreenState extends State<FileViewerScreen>
   }
 
   Widget _buildImageView(String content) {
-    // TODO: Implement image preview for supported formats
+    // The file arrives as a string, so recover its raw bytes (latin1 maps
+    // byte values 0-255 1:1). Data that is not a decodable image falls back
+    // to the unsupported view via Image.memory's errorBuilder.
+    Uint8List? bytes;
+    try {
+      bytes = latin1.encode(content);
+    } catch (_) {
+      bytes = null;
+    }
+    if (bytes != null && bytes.isNotEmpty) {
+      return Center(
+        child: InteractiveViewer(
+          minScale: 0.5,
+          maxScale: 4.0,
+          child: Image.memory(
+            bytes,
+            fit: BoxFit.contain,
+            gaplessPlayback: true,
+            errorBuilder: (context, error, stackTrace) => _buildImageUnsupported(),
+          ),
+        ),
+      );
+    }
+    return _buildImageUnsupported();
+  }
+
+  Widget _buildImageUnsupported() {
     return Center(
       child: Column(
         mainAxisAlignment: MainAxisAlignment.center,
@@ -686,6 +712,10 @@ class _FileViewerScreenState extends State<FileViewerScreen>
       );
     }
     
+    const imageExtensions = {'png', 'jpg', 'jpeg', 'gif', 'bmp', 'webp'};
+    if (imageExtensions.contains(fileExtension)) {
+      return _buildImageView(fileContent!);
+    }
     return _buildTextView(fileContent!);
   }
 

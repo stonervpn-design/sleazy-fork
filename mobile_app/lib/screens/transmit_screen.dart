@@ -5,6 +5,7 @@ import '../providers/ble_provider.dart';
 import '../providers/notification_provider.dart';
 import '../services/cc1101/cc1101_values.dart';
 import '../widgets/record_screen_widgets.dart';
+import '../widgets/sd_sub_picker.dart';
 
 /// Signal transmission screen
 /// Allows configuring CC1101 parameters and transmitting signals
@@ -28,6 +29,7 @@ class _TransmitScreenState extends State<TransmitScreen> with TickerProviderStat
   final List<TextEditingController> _deviationControllers = [];
   final List<TextEditingController> _rawDataControllers = [];
   final List<TextEditingController> _repeatControllers = [];
+  final List<TextEditingController> _pulseDurationControllers = [];
   
   // Flags for tracking changes
   final List<bool> _configsChanged = [];
@@ -67,6 +69,7 @@ class _TransmitScreenState extends State<TransmitScreen> with TickerProviderStat
       _deviationControllers.add(TextEditingController());
       _rawDataControllers.add(TextEditingController());
       _repeatControllers.add(TextEditingController(text: '1'));
+      _pulseDurationControllers.add(TextEditingController(text: '100'));
     }
     
     // Update tab count based on module count
@@ -93,6 +96,9 @@ class _TransmitScreenState extends State<TransmitScreen> with TickerProviderStat
       controller.dispose();
     }
     for (final controller in _repeatControllers) {
+      controller.dispose();
+    }
+    for (final controller in _pulseDurationControllers) {
       controller.dispose();
     }
   }
@@ -142,7 +148,7 @@ class _TransmitScreenState extends State<TransmitScreen> with TickerProviderStat
        await bleProvider.sendTransmitCommand(
          frequency: config.frequency,
          data: config.rawData,
-         pulseDuration: 100, // TODO: Calculate from config
+         pulseDuration: config.pulseDuration,
        );
        
        _showSuccessSnackBar(AppLocalizations.of(context)!.transmissionStartedOnModule(moduleIndex + 1));
@@ -153,14 +159,34 @@ class _TransmitScreenState extends State<TransmitScreen> with TickerProviderStat
   
   void _transmitFromFile(int moduleIndex) async {
     final bleProvider = Provider.of<BleProvider>(context, listen: false);
-    
+    final l10n = AppLocalizations.of(context)!;
+
     if (!bleProvider.isConnected) {
-      _showErrorDialog(AppLocalizations.of(context)!.error, AppLocalizations.of(context)!.deviceNotConnected);
+      _showErrorDialog(l10n.error, l10n.deviceNotConnected);
       return;
     }
-    
-    // TODO: Implement file picker
-    _showErrorDialog(AppLocalizations.of(context)!.featureInDevelopment, AppLocalizations.of(context)!.fileSelectionLater);
+
+    // Browse the device SD card for a .sub file and transmit it on this module.
+    final picked = await SdSubPicker.show(context, single: true);
+    if (!mounted || picked == null || picked.isEmpty) return;
+    final path = picked.first;
+
+    // The firmware caps file paths at 127 characters.
+    if (path.length > 127) {
+      _showErrorDialog(l10n.error, 'Path too long for the Crow (max 127 characters).');
+      return;
+    }
+
+    try {
+      await bleProvider.transmitFromFile(path, module: moduleIndex, pathType: 5);
+      if (mounted) {
+        _showSuccessSnackBar(l10n.transmissionStartedOnModule(moduleIndex + 1));
+      }
+    } catch (e) {
+      if (mounted) {
+        _showErrorDialog(l10n.transmissionErrorLabel, l10n.failedToStartTransmission('$e'));
+      }
+    }
   }
   
   List<String> _validateTransmitConfig(TransmitConfig config) {
@@ -549,6 +575,28 @@ class _TransmitScreenState extends State<TransmitScreen> with TickerProviderStat
             
             const SizedBox(height: 16),
             
+            // Pulse duration — base symbol time in microseconds.
+            TextFormField(
+              controller: _pulseDurationControllers[moduleIndex],
+              enabled: !isTransmitting,
+              keyboardType: TextInputType.number,
+              decoration: const InputDecoration(
+                labelText: 'Pulse duration (µs)',
+                hintText: '100',
+                border: OutlineInputBorder(),
+                prefixIcon: Icon(Icons.timer),
+                suffixText: 'µs',
+              ),
+              onChanged: (value) {
+                final parsed = int.tryParse(value.trim());
+                if (parsed != null && parsed > 0) {
+                  _updateConfig(moduleIndex, config.copyWith(pulseDuration: parsed));
+                }
+              },
+            ),
+            
+            const SizedBox(height: 16),
+            
             // Repeat count
             Row(
               children: [
@@ -636,6 +684,7 @@ class TransmitConfig {
   final bool advancedMode;
   final String rawData;
   final int repeatCount;
+  final int pulseDuration;
   
   TransmitConfig({
     required this.frequency,
@@ -649,6 +698,7 @@ class TransmitConfig {
     this.advancedMode = false,
     this.rawData = '',
     this.repeatCount = 1,
+    this.pulseDuration = 100,
   });
   
   /// Create copy with modifications
@@ -664,6 +714,7 @@ class TransmitConfig {
     bool? advancedMode,
     String? rawData,
     int? repeatCount,
+    int? pulseDuration,
   }) {
     return TransmitConfig(
       frequency: frequency ?? this.frequency,
@@ -677,6 +728,7 @@ class TransmitConfig {
       advancedMode: advancedMode ?? this.advancedMode,
       rawData: rawData ?? this.rawData,
       repeatCount: repeatCount ?? this.repeatCount,
+      pulseDuration: pulseDuration ?? this.pulseDuration,
     );
   }
   

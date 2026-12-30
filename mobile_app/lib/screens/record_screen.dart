@@ -12,6 +12,7 @@ import '../widgets/transmit_file_dialog.dart';
 import '../widgets/sd_sub_picker.dart';
 import '../theme/app_colors.dart';
 import 'file_viewer_screen.dart';
+import '../services/file_download_helper.dart';
 
 /// Module action type
 enum ModuleAction {
@@ -775,6 +776,18 @@ class _RecordScreenState extends State<RecordScreen> with TickerProviderStateMix
     );
   }
   
+  void _downloadRecordedFile(String filename, BleProvider bleProvider) async {
+    await downloadAndSaveFile(
+      context,
+      bleProvider,
+      filename,
+      filename,
+      pathType: 1, // SIGNALS
+      onSuccess: _showSuccessSnackBar,
+      onError: _showErrorSnackBar,
+    );
+  }
+
   void _showSuccessSnackBar(String message) {
     final notificationProvider = Provider.of<NotificationProvider>(context, listen: false);
     notificationProvider.showSuccess(message);
@@ -1650,11 +1663,6 @@ class _RecordScreenState extends State<RecordScreen> with TickerProviderStateMix
     );
   }
 
-  void _playFile(String filename) {
-    // TODO: Implement file playback
-    _showSuccessSnackBar(AppLocalizations.of(context)!.playingFile(filename));
-  }
-
   void _openFileViewer(dynamic file) {
     Navigator.of(context).push(
       MaterialPageRoute(
@@ -1710,8 +1718,7 @@ class _RecordScreenState extends State<RecordScreen> with TickerProviderStateMix
         _saveToSignalsDirectory(file.name, bleProvider, fileDate: fileDate);
         break;
       case 'download':
-        // TODO: Implement file download
-        _showSuccessSnackBar(AppLocalizations.of(context)!.downloadingFile(file.name));
+        _downloadRecordedFile(file.name, bleProvider);
         break;
       case 'delete':
         _showDeleteConfirmation(file.name, bleProvider);
@@ -1863,22 +1870,6 @@ class _RecordScreenState extends State<RecordScreen> with TickerProviderStateMix
     }
   }
 
-  void _handleFileAction(BuildContext context, dynamic file, String action, BleProvider bleProvider) {
-    switch (action) {
-      case 'transmit':
-        _transmitRecordedFile(file.name, bleProvider);
-        break;
-      case 'download':
-        // TODO: Implement file download
-        _showSuccessSnackBar('Downloading file: ${file.name}');
-        break;
-      case 'delete':
-        // TODO: Implement file deletion
-        _showSuccessSnackBar(AppLocalizations.of(context)!.deletingFile(file.name));
-        break;
-    }
-  }
-  
   void _showHelpDialog() {
     showDialog(
       context: context,

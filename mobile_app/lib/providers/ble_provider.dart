@@ -1503,6 +1503,7 @@ class BleProvider extends ChangeNotifier {
   Future<String?> downloadFile(
     String filePath, {
     Function(double progress)? onProgress,
+    int? pathType,
   }) async {
     if (!isConnected) {
       throw Exception('Device not connected');
@@ -1512,7 +1513,7 @@ class BleProvider extends ChangeNotifier {
     
     // Using readFileContent, which already uses binary protocol
     try {
-      final content = await readFileContent(filePath, pathType: currentPathType);
+      final content = await readFileContent(filePath, pathType: pathType ?? currentPathType);
       
       // Call progress callback if available
       onProgress?.call(1.0);
