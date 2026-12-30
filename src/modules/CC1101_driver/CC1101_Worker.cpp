@@ -3,6 +3,7 @@
 #include <LittleFS.h>  // For pathType 4 (internal flash) transmit support
 #include "FlipperSubFile.h"
 #include "modules/subghz_function/StreamingSubFileParser.h"
+#include "SubGhzProtocol.h"  // Protocol encoders for non-RAW .sub transmit
 #include "StreamingPulsePayload.h"
 #include "core/ble/ClientsManager.h"
 #include "BinaryMessages.h"
@@ -1025,27 +1026,7 @@ void CC1101Worker::checkAndSaveRecording(int module) {
 }
 
 // Transmission functions (moved from Transmitter.cpp)
-std::vector<int> CC1101Worker::getCountOfOnOffBits(const std::string &bits)
-{
-    std::vector<int> counts;
-    char currentBit = bits[0];
-    int currentCount = 1;
-
-    for (size_t i = 1; i < bits.size(); i++) {
-        if (bits[i] == currentBit) {
-            currentCount++;
-        } else {
-            counts.push_back(currentCount);
-            currentBit = bits[i];
-            currentCount = 1;
-        }
-    }
-
-    counts.push_back(currentCount);
-    return counts;
-}
-
-bool CC1101Worker::transmitBinary(float frequency, int pulseDuration, const std::string &bits, int module, int modulation, float deviation, int repeatCount, int wait)
+bool CC1101Worker::transmitBinary(float frequency, int pulseDuration, const std::string &bits, int module, int modulation, float deviation, int repeatCount, int wait, const std::string &preset)
 {
     if (bits.empty() || pulseDuration <= 0) {
         return false;
@@ -1069,7 +1050,12 @@ bool CC1101Worker::transmitBinary(float frequency, int pulseDuration, const std:
     // The old implementation used setTransmitConfig().init(), which never put the
     // radio into TX mode, so the pin toggled into a dead radio and nothing radiated.
     moduleCC1101State[module].backupConfig();
-    const uint8_t* presetBytes = getPresetByteArray("Ook650");
+    // Honour the caller's preset (OOK270/OOK650/2-FSK...) when supplied; otherwise
+    // fall back to the default OOK650 preset so legacy/basic transmits are unchanged.
+    const uint8_t* presetBytes = preset.empty() ? nullptr : getPresetByteArray(preset);
+    if (presetBytes == nullptr) {
+        presetBytes = getPresetByteArray("Ook650");
+    }
     if (presetBytes != nullptr) {
         moduleCC1101State[module].setTxWithPreset(frequency, presetBytes, 44);
     } else {
@@ -1177,14 +1163,13 @@ std::string CC1101Worker::transmitSub(const std::string& filename, int module, i
         return msg;
     }
     
-    // Check if it's a supported protocol (RAW only for now)
-    if (header.protocol != "RAW") {
-        std::string msg = "Unsupported protocol (only RAW supported in streaming mode): " + header.protocol;
-        ESP_LOGE(TAG, "%s", msg.c_str());
-        return msg;
-    }
-    
-    ESP_LOGD(TAG, "Header parsed, frequency: %.2f MHz", header.frequency / 1000000.0);
+    // RAW streams its pulses pulse-by-pulse from SD; any other protocol (CAME,
+    // Princeton, Nice FLO, Gate TX, Holtek, ...) is regenerated from its decoded
+    // fields by the matching encoder below. Both feed the same PulsePayload path.
+    const bool isRaw = (header.protocol == "RAW");
+
+    ESP_LOGD(TAG, "Header parsed, frequency: %.2f MHz, protocol: %s",
+             header.frequency / 1000000.0, header.protocol.c_str());
     
     // Configure CC1101 with proper order:
     // CRITICAL: Preset must be applied AFTER Init but BEFORE entering TX mode
@@ -1245,7 +1230,36 @@ std::string CC1101Worker::transmitSub(const std::string& filename, int module, i
 
     std::vector<std::pair<uint32_t, bool>> pulses;
     bool preloadOverflow = (preloadCap == 0);
-    if (!preloadOverflow) {
+    if (!isRaw) {
+        // Protocol-encoded .sub: regenerate the pulse train from the decoded
+        // fields via the matching encoder. The radio is already configured with
+        // the file's frequency/preset above, so on any failure we must restore
+        // the config and drop to idle rather than leave the module keyed.
+        preloadOverflow = false;
+        SubGhzProtocol* proto = SubGhzProtocol::create(header.protocol);
+        if (proto == nullptr) {
+            moduleCC1101State[module].restoreConfig().setSidle();
+            return "Unsupported protocol: " + header.protocol;
+        }
+        bool parsed = false;
+        File pf = fs.open(fullPath.c_str(), FILE_READ);
+        if (pf) {
+            parsed = proto->parse(pf);
+            pf.close();
+        }
+        if (parsed) {
+            pulses = proto->getPulseData();
+            uint32_t protoRepeat = proto->getRepeatCount();
+            if (protoRepeat > 0) repeat = (int)protoRepeat;
+        }
+        delete proto;
+        if (!parsed || pulses.empty()) {
+            moduleCC1101State[module].restoreConfig().setSidle();
+            return "Failed to encode pulses for protocol: " + header.protocol;
+        }
+        ESP_LOGI(TAG, "Encoded %u pulses from protocol '%s' (repeat %d)",
+                 (unsigned)pulses.size(), header.protocol.c_str(), repeat);
+    } else if (!preloadOverflow) {
         pulses.reserve(preloadCap);
         StreamingSubFileParser pulseLoader;
         pulseLoader.streamRawData(fullPath.c_str(), [&](uint32_t dur, bool lvl) {

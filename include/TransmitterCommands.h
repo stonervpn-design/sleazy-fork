@@ -123,7 +123,15 @@ private:
         float frequency;
         memcpy(&frequency, data, 4);
         uint8_t pulseDuration = data[4];
-        std::string bits(reinterpret_cast<const char*>(data + 5), len - 5);
+        uint8_t presetLen = data[5]; // 0 => use default OOK preset
+
+        if (len < (size_t)6 + presetLen) {
+            uint8_t errBuffer[2] = {MSG_SIGNAL_SEND_ERROR, 2}; // 2=length mismatch
+            ClientsManager::getInstance().notifyAllBinary(NotificationType::SignalSendingError, errBuffer, 2);
+            return false;
+        }
+        std::string preset(reinterpret_cast<const char*>(data + 6), presetLen);
+        std::string bits(reinterpret_cast<const char*>(data + 6 + presetLen), len - 6 - presetLen);
 
         // Basic sanity: a bit pattern must contain at least one transition-worth of data
         if (pulseDuration == 0 || bits.empty()) {
@@ -145,6 +153,7 @@ private:
         builder.setData(bits);
         builder.setFrequency(frequency);
         builder.setPulseDuration((int)pulseDuration);
+        if (!preset.empty()) builder.setPreset(preset);
         builder.setRepeat(3);
         Device::TaskTransmission task = builder.build();
 

@@ -144,12 +144,22 @@ class _TransmitScreenState extends State<TransmitScreen> with TickerProviderStat
     }
     
      final l10n = AppLocalizations.of(context)!;
+     // In advanced mode, honour the chosen preset (OOK270/OOK650/2-FSK...) by
+     // sending its Flipper name; basic mode leaves it null so the firmware uses
+     // its default OOK preset.
+     String? presetFzName;
+     if (config.advancedMode && config.preset != null) {
+       final match =
+           CC1101Values.presets.where((p) => p['value'] == config.preset);
+       if (match.isNotEmpty) presetFzName = match.first['fzName'] as String?;
+     }
      try {
        // Send binary transmission command via Enhanced Protocol
        await bleProvider.sendTransmitCommand(
          frequency: config.frequency,
          data: config.rawData,
          pulseDuration: config.pulseDuration,
+         preset: presetFzName,
        );
        if (!context.mounted) return;
        _showSuccessSnackBar(l10n.transmissionStartedOnModule(moduleIndex + 1));

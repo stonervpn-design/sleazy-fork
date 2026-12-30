@@ -227,9 +227,11 @@ void taskProcessor(void* pvParameters)
                         // Binary (raw OOK bit-pattern) transmission
                         int repeat = task.repeat ? *task.repeat : 1;
                         float frequency = task.config.frequency ? *task.config.frequency : 433.92f;
+                        const std::string presetName =
+                            task.config.preset ? *task.config.preset : std::string();
                         bool ok = CC1101Worker::transmitBinary(
                             frequency, task.pulseDuration, *task.data, task.module,
-                            MODULATION_ASK_OOK, 2.380371f, repeat, 10);
+                            MODULATION_ASK_OOK, 2.380371f, repeat, 10, presetName);
                         ESP_LOGI(TAG, "Binary TX freq=%.3f pulse=%dus bits=%zu repeat=%d -> %d",
                                  frequency, task.pulseDuration, task.data->length(), repeat, ok);
                         if (ok) {

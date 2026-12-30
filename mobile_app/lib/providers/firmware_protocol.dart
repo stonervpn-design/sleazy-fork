@@ -22,7 +22,7 @@ import 'dart:convert';
 /// 0x02 - requestScan (minRssi:4, module:1)
 /// 0x03 - requestIdle (module:1)
 /// 0x05 - getFilesList (pathLength:1, path:variable)
-/// 0x06 - transmitBinary (frequency:4, pulseDuration:1, data:variable)
+/// 0x06 - transmitBinary (frequency:4, pulseDuration:1, presetLen:1, preset:N, data:variable)
 /// 0x07 - transmitFromFile (pathLength:1, path:variable)
 /// 0x08 - requestRecord (RequestRecord struct)
 /// 0x09 - loadFileData (pathLength:1, path:variable)
@@ -215,21 +215,28 @@ class FirmwareBinaryProtocol {
   }
 
   /// Create transmitBinary command
-  static Uint8List createTransmitBinaryCommand(double frequency, int pulseDuration, String data) {
+  static Uint8List createTransmitBinaryCommand(double frequency, int pulseDuration, String data, {String? preset}) {
     List<int> dataBytes = utf8.encode(data);
-    Uint8List payload = Uint8List(5 + dataBytes.length);
-    
-    // Frequency as float (simplified - using 4 bytes)
+    List<int> presetBytes = utf8.encode(preset ?? '');
+    if (presetBytes.length > 255) presetBytes = presetBytes.sublist(0, 255);
+    Uint8List payload = Uint8List(6 + presetBytes.length + dataBytes.length);
+
+    // Frequency as float32 little-endian (4 bytes)
     Uint8List freqBytes = floatToBytes(frequency);
     for (int i = 0; i < 4; i++) {
       payload[i] = freqBytes[i];
     }
-    
+
     payload[4] = pulseDuration;
-    for (int i = 0; i < dataBytes.length; i++) {
-      payload[5 + i] = dataBytes[i];
+    payload[5] = presetBytes.length; // 0 => firmware uses its default OOK preset
+    for (int i = 0; i < presetBytes.length; i++) {
+      payload[6 + i] = presetBytes[i];
     }
-    
+    final int dataStart = 6 + presetBytes.length;
+    for (int i = 0; i < dataBytes.length; i++) {
+      payload[dataStart + i] = dataBytes[i];
+    }
+
     return _createEnhancedCommand(MSG_TRANSMIT_BINARY, payload);
   }
 

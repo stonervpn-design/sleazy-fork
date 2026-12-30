@@ -3576,11 +3576,13 @@ class BleProvider extends ChangeNotifier {
     required double frequency,
     required String data,
     int pulseDuration = 100,
+    String? preset,
   }) async {
     final command = FirmwareBinaryProtocol.createTransmitBinaryCommand(
       frequency,
       pulseDuration,
       data,
+      preset: preset,
     );
     
     await sendBinaryCommand(command);
