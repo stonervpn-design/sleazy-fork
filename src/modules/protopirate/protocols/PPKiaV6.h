@@ -164,8 +164,12 @@ private:
         // Assemble 16-byte encrypted block from parts
         uint8_t encrypted[16];
         for (int i = 0; i < 8; i++) {
-            encrypted[i]     = (part1Hi_ >> ((7 - i) * 8)) & 0xFF;
-            encrypted[8 + i] = (part1Lo_ >> ((7 - i) * 8)) & 0xFF;
+            // The 128-bit AES ciphertext is the first 128 received bits:
+            // part1Lo_ (bits 0-63) then part2Lo_ (bits 64-127). The old code used
+            // part1Hi_ (always 0 - the 128-bit shift register only holds 64 bits
+            // between resets) and dropped part2Lo_, so AES saw 8 zero bytes.
+            encrypted[i]     = (part1Lo_ >> ((7 - i) * 8)) & 0xFF;
+            encrypted[8 + i] = (part2Lo_ >> ((7 - i) * 8)) & 0xFF;
         }
 
         // Derive AES key from keystore

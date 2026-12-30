@@ -150,7 +150,7 @@ private:
         lastRawValid_ = true;
 
         uint32_t serial = gmId(rawData_);
-        uint16_t cnt = (uint16_t)(gmSequence(rawData_) & 0xFFFF);
+        uint32_t cnt = gmSequence(rawData_);  // sequence is 24-bit; 16-bit mask dropped the top byte
 
         uint64_t d = 0;
         for(int i = 0; i < 8; i++) d = (d << 8) | rawData_[i];
