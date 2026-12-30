@@ -1494,7 +1494,7 @@ class _RecordScreenState extends State<RecordScreen> with TickerProviderStateMix
     return Consumer<BleProvider>(
       builder: (context, bleProvider, child) {
         // Update local list when recordedRuntimeFiles changes
-        final runtimeFiles = bleProvider.recordedRuntimeFiles ?? [];
+        final runtimeFiles = bleProvider.recordedRuntimeFiles;
         print('_buildModuleFilesList: Module $moduleIndex, runtimeFiles count: ${runtimeFiles.length}');
         
         // Filter files by module
@@ -1603,7 +1603,7 @@ class _RecordScreenState extends State<RecordScreen> with TickerProviderStateMix
     return Consumer<BleProvider>(
       builder: (context, bleProvider, child) {
         // Update local list when recordedRuntimeFiles changes
-        final runtimeFiles = bleProvider.recordedRuntimeFiles ?? [];
+        final runtimeFiles = bleProvider.recordedRuntimeFiles;
         bool hasNewFiles = false;
         
         for (final file in runtimeFiles) {
@@ -1694,7 +1694,7 @@ class _RecordScreenState extends State<RecordScreen> with TickerProviderStateMix
         }
         // If date not found in object, look in recordedRuntimeFiles
         if (fileDate == null) {
-          final runtimeFiles = bleProvider.recordedRuntimeFiles ?? [];
+          final runtimeFiles = bleProvider.recordedRuntimeFiles;
           for (final runtimeFile in runtimeFiles) {
             String fileName;
             if (runtimeFile.containsKey('filename')) {

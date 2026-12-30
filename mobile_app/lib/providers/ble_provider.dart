@@ -569,7 +569,7 @@ class BleProvider extends ChangeNotifier {
   List<ScanResult> get supportedScanResults {
     return scanResults.where((result) {
       // Primary method: Check for our Service UUID
-      if (result.advertisementData.serviceUuids.contains(evilCrowServiceUuid)) {
+      if (result.advertisementData.serviceUuids.contains(Guid(evilCrowServiceUuid))) {
         return true;
       }
       
