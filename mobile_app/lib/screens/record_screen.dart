@@ -831,7 +831,6 @@ class _RecordScreenState extends State<RecordScreen> with TickerProviderStateMix
                       final isRecording = bleProvider.isModuleRecording(index);
                       final isJamming = bleProvider.isModuleJamming(index);
                       final isBusy = !isAvailable || isRecording || isJamming;
-                      final status = bleProvider.getModuleStatus(index);
                       
                 return Tab(
                         icon: Stack(

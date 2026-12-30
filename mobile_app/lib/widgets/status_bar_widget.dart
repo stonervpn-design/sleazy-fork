@@ -725,7 +725,7 @@ class _CpuStatusIcon extends StatelessWidget {
           Icon(Icons.thermostat, size: 18, color: color),
           const SizedBox(width: 2),
           Text(
-            showCoreClocks ? 'C0:${c0} C1:${c1}' : tempText,
+            showCoreClocks ? 'C0:$c0 C1:$c1' : tempText,
             style: TextStyle(
               fontSize: 10,
               fontWeight: FontWeight.bold,

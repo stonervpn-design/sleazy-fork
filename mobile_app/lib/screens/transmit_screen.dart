@@ -271,7 +271,6 @@ class _TransmitScreenState extends State<TransmitScreen> with TickerProviderStat
                 return Consumer<BleProvider>(
                   builder: (context, bleProvider, child) {
                     final isAvailable = bleProvider.isModuleAvailable(index);
-                    final status = bleProvider.getModuleStatus(index);
                     
                 return Tab(
                       icon: Stack(

@@ -1790,8 +1790,6 @@ class BleProvider extends ChangeNotifier {
   
   /// Handle chunked responses from firmware protocol
   void _handleChunkedResponse(int chunkId, int chunkNumber, int totalChunks, bool isLastChunk, bool isBinary, Uint8List? payloadBytes, String payloadString) {
-    int payloadLength = isBinary ? (payloadBytes?.length ?? 0) : payloadString.length;
-    
     // Clean up stale chunk buffers periodically
     _cleanupStaleChunkBuffers();
     
@@ -4419,7 +4417,7 @@ class BleProvider extends ChangeNotifier {
     _batteryVoltage = data['voltage_mv'] ?? 0;
     _batteryPercent = data['percentage'] ?? 0;
     _batteryCharging = data['charging'] ?? false;
-    _log('info', 'Battery: ${_batteryVoltage}mV ${_batteryPercent}% charging=$_batteryCharging');
+    _log('info', 'Battery: ${_batteryVoltage}mV $_batteryPercent% charging=$_batteryCharging');
     notifyListeners();
   }
 

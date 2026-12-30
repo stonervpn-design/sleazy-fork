@@ -1,12 +1,8 @@
 import 'package:flutter/material.dart';
-import 'package:flutter/services.dart';
 import 'package:provider/provider.dart';
 import '../l10n/app_localizations.dart';
 import 'package:file_picker/file_picker.dart';
-import 'package:path_provider/path_provider.dart';
 import 'dart:io';
-import 'dart:convert';
-import 'dart:typed_data';
 import '../services/file_download_helper.dart';
 import '../providers/ble_provider.dart';
 import '../providers/notification_provider.dart';

@@ -1,6 +1,5 @@
 import 'dart:convert';
 import 'dart:io';
-import 'dart:typed_data';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:provider/provider.dart';
@@ -11,7 +10,6 @@ import '../providers/ble_provider.dart';
 import '../providers/notification_provider.dart';
 import '../services/file_parsers/file_parser_factory.dart';
 import '../services/file_parsers/base_file_parser.dart';
-import '../services/signal_processing/signal_data.dart';
 import '../widgets/transmit_file_dialog.dart';
 import '../theme/app_colors.dart';
 

@@ -2,6 +2,7 @@
 ///
 /// Matches firmware structs `NrfJamModeConfig` and `NrfJamModeInfo`
 /// defined in `src/modules/nrf/NrfJammer.h`.
+library;
 
 /// Per-mode configuration (mutable, sent/received via cmd 0x43 / notif 0xD6).
 class NrfJamModeConfig {

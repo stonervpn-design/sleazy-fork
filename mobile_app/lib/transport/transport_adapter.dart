@@ -99,9 +99,6 @@ class TransportAdapter {
     }
     
     try {
-      // Save current state
-      bool wasConnected = _transport!.isConnected;
-      
       // Clean up old transport
       _transport!.dispose();
       _transport = null;

@@ -452,7 +452,7 @@ class ModuleStatusWidget extends StatelessWidget {
       statusText = 'Not Inserted';
     } else {
       iconColor = AppColors.success;
-      statusText = '${sdFreeMB} MB free / ${sdTotalMB} MB';
+      statusText = '$sdFreeMB MB free / $sdTotalMB MB';
     }
 
     return Container(

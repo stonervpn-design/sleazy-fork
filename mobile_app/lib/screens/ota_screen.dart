@@ -1,6 +1,4 @@
 import 'dart:async';
-import 'dart:convert';
-import 'dart:typed_data';
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import 'package:http/http.dart' as http;
@@ -16,7 +14,6 @@ import '../services/app_update_flow.dart';
 import '../l10n/app_localizations.dart';
 import '../theme/app_colors.dart';
 import 'dart:math';
-import 'dart:io';
 
 /// OTA firmware update screen — BLE OTA transfer with GitHub release integration.
 class OtaScreen extends StatefulWidget {
@@ -223,7 +220,7 @@ class _OtaScreenState extends State<OtaScreen> with TickerProviderStateMixin {
   String _formatDuration(Duration d) {
     final m = d.inMinutes;
     final s = d.inSeconds % 60;
-    return '${m}:${s.toString().padLeft(2, '0')}';
+    return '$m:${s.toString().padLeft(2, '0')}';
   }
 
   Future<void> _startOtaTransfer() async {
