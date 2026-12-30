@@ -372,8 +372,8 @@ public:
                     const char* name = child.name();
                     // Strip leading '/' if present
                     if (name[0] == '/') name++;
-                    uint8_t nameLen = strlen(name);
-                    if (nameLen > 255) nameLen = 255;
+                    size_t rawNameLen = strlen(name);
+                    uint8_t nameLen = (rawNameLen > 255) ? 255 : (uint8_t)rawNameLen;
                     bool isDir = child.isDirectory();
                     uint32_t fileSize = isDir ? 0 : child.size();
 
@@ -409,7 +409,7 @@ public:
 
                 clients.notifyAllBinary(NotificationType::FileSystem, binaryBuffer, bufferOffset);
 
-                uint32_t totalTime = millis() - streamStartTime;
+                [[maybe_unused]] uint32_t totalTime = millis() - streamStartTime;
                 ESP_LOGD("FileCommands", "LittleFS list: %d files, %lu ms", totalFilesSent, totalTime);
                 isProcessing = false;
                 return true;
@@ -463,8 +463,6 @@ public:
             hasPendingFile = false;
             
             while (hasMoreFiles && !lowMemory) {
-                uint32_t msgStartTime = millis();
-                
                 // Build message header
                 size_t bufferOffset = 0;
                 binaryBuffer[bufferOffset++] = MSG_FILE_LIST;  // 0xA1
@@ -482,7 +480,6 @@ public:
                 // First, add pending file from previous iteration
                 if (hasPendingFile) {
                     uint8_t nameLen = strlen(pendingFilename);
-                    size_t entrySize = 1 + nameLen + 1 + (pendingIsDir ? 0 : 8);
                     
                     binaryBuffer[bufferOffset++] = nameLen;
                     memcpy(binaryBuffer + bufferOffset, pendingFilename, nameLen);
@@ -523,8 +520,8 @@ public:
                     }
                     
                     const char* filename = fno.fname;
-                    uint8_t nameLen = strlen(filename);
-                    if (nameLen > 255) nameLen = 255;
+                    size_t rawNameLen = strlen(filename);
+                    uint8_t nameLen = (rawNameLen > 255) ? 255 : (uint8_t)rawNameLen;
                     
                     bool isDir = (fno.fattrib & AM_DIR) != 0;
                     uint32_t fileSize = isDir ? 0 : fno.fsize;
@@ -601,7 +598,6 @@ public:
                         vTaskDelay(pdMS_TO_TICKS(1));
                     }
                 }
-                uint32_t readTime = millis() - msgStartTime;
                 
                 // Check if we read all files (no pending and last f_readdir returned empty)
                 if (!hasPendingFile && (res != FR_OK || fno.fname[0] == 0)) {
@@ -646,7 +642,7 @@ public:
             
             f_closedir(&fatDir);
             
-            uint32_t totalTime = millis() - streamStartTime;
+            [[maybe_unused]] uint32_t totalTime = millis() - streamStartTime;
             // Log only in debug mode to save resources in production
             ESP_LOGD("FileCommands", "File list complete: %d files, %d msgs, %lu ms total", 
                      totalFilesSent, messagesSent, totalTime);
@@ -926,7 +922,7 @@ public:
             }
             if (work) {
                 const MKFS_PARM opt = {(BYTE)FM_ANY, 0, 0, 0, 0};
-                uint32_t t0 = millis();
+                [[maybe_unused]] uint32_t t0 = millis();
                 res = f_mkfs(drv, &opt, work, workLen);
                 free(work);
                 ESP_LOGW("FileCmd", "f_mkfs result %d in %lu ms", (int)res,
@@ -1028,7 +1024,6 @@ public:
             "/DATA/TEMP",
             "/DATA/PROTOPIRATE"
         };
-        bool creationSuccess = true;
         for (int i = 0; i < 6; i++) {
             char progressMsg[280];
             snprintf(progressMsg, sizeof(progressMsg), "Creating: %s", defaultDirs[i]);
@@ -1041,7 +1036,6 @@ public:
                 // Check if it exists to distinguish between these cases
                 if (!SD.exists(defaultDirs[i])) {
                     ESP_LOGE("FileCmd", "Failed to create directory: %s", defaultDirs[i]);
-                    creationSuccess = false;
                     allOk = false;
                 } else {
                     ESP_LOGI("FileCmd", "Directory already exists: %s", defaultDirs[i]);

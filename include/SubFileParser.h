@@ -252,13 +252,13 @@ private:
 
   void parseCustomPresetData(const String &customData)
   {
-    int length = countBytes(customData);
+    const int maxBytes = (int)sizeof(moduleParams);  // cap writes at the buffer size
 
     int startIndex = 0;
     int endIndex = customData.indexOf(' ', startIndex);
     int index = 0;
 
-    while (endIndex > 0) {
+    while (endIndex > 0 && index < maxBytes) {
       String byteStr = customData.substring(startIndex, endIndex);
       moduleParams[index++] = strtol(byteStr.c_str(), NULL, 16);
       startIndex = endIndex + 1;
@@ -266,8 +266,10 @@ private:
     }
 
     // Get the last byte
-    String byteStr = customData.substring(startIndex);
-    moduleParams[index++] = strtol(byteStr.c_str(), NULL, 16);
+    if (index < maxBytes) {
+      String byteStr = customData.substring(startIndex);
+      moduleParams[index++] = strtol(byteStr.c_str(), NULL, 16);
+    }
   }
 
   int countBytes(const String &data)

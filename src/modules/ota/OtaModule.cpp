@@ -11,7 +11,7 @@
 #include "esp_log.h"
 #include "esp_ota_ops.h"
 
-static const char* TAG = "OtaModule";
+[[maybe_unused]] static const char* TAG = "OtaModule";
 
 // Static members
 OtaState  OtaModule::state_         = OTA_IDLE;

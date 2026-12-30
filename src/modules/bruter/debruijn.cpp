@@ -3,7 +3,7 @@
 #include <esp_log.h>
 #include <Arduino.h>  // For ESP.getFreeHeap()
 
-static const char* TAG = "DeBruijn";
+[[maybe_unused]] static const char* TAG = "DeBruijn";
 
 namespace bruter {
 

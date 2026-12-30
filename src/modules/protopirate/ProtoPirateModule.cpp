@@ -294,7 +294,7 @@ void ProtoPirateModule::processLoop() {
             taskEXIT_CRITICAL(&mux);
 
             if (!localSamples.empty()) {
-                ++signalCount_;
+                signalCount_ = signalCount_ + 1;
 
                 // Filter out noise/glitch signals (< 20 samples)
                 static constexpr size_t PP_MIN_SAMPLES = 20;

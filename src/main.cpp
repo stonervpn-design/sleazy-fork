@@ -47,7 +47,7 @@
 #include "modules/sdr/SdrModule.h"
 #endif
 
-static const char* TAG = "Setup";
+[[maybe_unused]] static const char* TAG = "Setup";
 
 // Constants
 const int MAX_RETRIES = 5;
@@ -82,7 +82,7 @@ void timeSyncTask(void* pvParameters);
 void logHeapStats(const char* context) {
     size_t freeHeap = ESP.getFreeHeap();
     size_t largestBlock = heap_caps_get_largest_free_block(MALLOC_CAP_DEFAULT);
-    size_t minFreeHeap = ESP.getMinFreeHeap();
+    [[maybe_unused]] size_t minFreeHeap = ESP.getMinFreeHeap();
     
     // Calculate fragmentation percentage
     float fragmentation = 0.0f;
@@ -358,7 +358,6 @@ void taskProcessor(void* pvParameters)
                 } break;
                 
                 case Device::TaskType::GetState: {
-                    Device::TaskGetState& task = item->getStateTask;
                     ESP_LOGI(TAG, "Processing get state task");
                     
                     const byte numRegs = 0x2E;

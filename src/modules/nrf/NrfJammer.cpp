@@ -44,7 +44,7 @@
 #include <LittleFS.h>
 #include "esp_log.h"
 
-static const char* TAG = "NrfJammer";
+[[maybe_unused]] static const char* TAG = "NrfJammer";
 
 // Static members
 volatile bool NrfJammer::running_     = false;

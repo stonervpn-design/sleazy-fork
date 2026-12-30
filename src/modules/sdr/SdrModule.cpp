@@ -20,7 +20,7 @@
 #include "CC1101_Radio.h"
 #include <cstring>
 
-static const char* TAG = "SDR";
+[[maybe_unused]] static const char* TAG = "SDR";
 
 // ── Static member initialization ────────────────────────────────────
 
@@ -610,7 +610,7 @@ bool SdrModule::processSerialCommand(const String& command) {
         Serial.printf("Modulation: %d\n", currentModulation_);
         Serial.printf("Bandwidth: %.1f kHz\n", currentBandwidthKHz_);
         Serial.printf("Streaming: %s\n", streaming_ ? "YES" : "NO");
-        Serial.printf("Bytes streamed: %u\n", totalBytesStreamed_);
+        Serial.printf("Bytes streamed: %lu\n", (unsigned long)totalBytesStreamed_);
         return true;
     }
 

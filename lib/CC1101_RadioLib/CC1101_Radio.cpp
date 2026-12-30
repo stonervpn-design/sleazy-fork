@@ -961,7 +961,6 @@ void CC1101_Radio::setDeviation(float d) {
     }
 
     int bestRegisterValue = 0;
-    float bestDeviation = 0;
     float smallestDifference = 1e30;
 
     for (int exponent = 0; exponent < 8; exponent++) {
@@ -971,7 +970,6 @@ void CC1101_Radio::setDeviation(float d) {
 
             if (difference < smallestDifference) {
                 smallestDifference = difference;
-                bestDeviation = deviation;
                 bestRegisterValue = (exponent << 4) | (mantissa & 0x07);
             }
         }

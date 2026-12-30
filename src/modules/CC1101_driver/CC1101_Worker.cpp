@@ -15,7 +15,7 @@
 #include "ConfigManager.h"
 #include "esp_log.h"
 
-static const char* TAG = "CC1101Worker";
+[[maybe_unused]] static const char* TAG = "CC1101Worker";
 
 // Helper function to get preset byte array by preset name
 static const uint8_t* getPresetByteArray(const std::string& presetName) {
@@ -136,7 +136,9 @@ void IRAM_ATTR CC1101Worker::receiveSample(int module)
     if (duration >= minPulseUs[module]) {
         if (data.count < MAX_SAMPLES_BUFFER) {
             // Plain array write — no heap, no exceptions, ISR/cache-safe.
-            data.samples[data.count++] = duration;
+            size_t idx = data.count;
+            data.samples[idx] = duration;
+            data.count = idx + 1;
         }
     } else if (data.count > 0) {
         // Sub-threshold glitch mid-capture: fold into the current pulse and
@@ -263,7 +265,7 @@ void CC1101Worker::workerTask(void* parameter) {
             lastHeapLog = nowHeap;
             size_t freeH  = ESP.getFreeHeap();
             size_t largest = heap_caps_get_largest_free_block(MALLOC_CAP_DEFAULT);
-            size_t minEver = ESP.getMinFreeHeap();
+            [[maybe_unused]] size_t minEver = ESP.getMinFreeHeap();
             float frag = (freeH > 0) ? 100.0f * (1.0f - (float)largest / (float)freeH) : 0.0f;
             ESP_LOGI(TAG, "Heap: free=%u largest=%u min=%u frag=%.1f%%",
                      freeH, largest, minEver, frag);
@@ -423,7 +425,7 @@ void CC1101Worker::handleStartRecord(int module, const CC1101Task& config) {
              module, config.frequency, config.modulation, config.preset.c_str());
     
     // Log other module state for debugging concurrent operations
-    int otherModule = (module == 0) ? 1 : 0;
+    [[maybe_unused]] int otherModule = (module == 0) ? 1 : 0;
     ESP_LOGI(TAG, "Module %d state before start: %d, Module %d state: %d", 
              module, static_cast<int>(moduleStates[module]),
              otherModule, static_cast<int>(moduleStates[otherModule]));
@@ -525,7 +527,7 @@ bool CC1101Worker::startProtoPirateRX(int module, float frequency) {
     sendModeNotification(module, CC1101State::ProtoPirate);
     moduleStates[module] = CC1101State::ProtoPirate;
 
-    int gdo0Pin = moduleCC1101State[module].getInputPin();
+    [[maybe_unused]] int gdo0Pin = moduleCC1101State[module].getInputPin();
     ESP_LOGI(TAG, "ProtoPirate RX started on module %d, pin %d, freq=%.2f MHz",
              module, gdo0Pin, frequency);
     return true;
@@ -618,7 +620,7 @@ void CC1101Worker::handleTransmit(int module, const std::string& filename, int r
     ESP_LOGI(TAG, "Transmitting on module %d: %s (repeat=%d)", module, filename.c_str(), repeat);
     
     // Remember previous state for proper restoration
-    CC1101State previousState = moduleStates[module];
+    [[maybe_unused]] CC1101State previousState = moduleStates[module];
     ESP_LOGI(TAG, "Module %d previous state: %d", module, static_cast<int>(previousState));
     
     // Stop any ongoing operation first
@@ -1595,7 +1597,7 @@ void CC1101Worker::handleStartJam(int module, float frequency, int power,
     ESP_LOGI(TAG, "=== Starting jam on module %d ===", module);
     
     // Convert pattern type to string for logging
-    const char* patternName = "Unknown";
+    [[maybe_unused]] const char* patternName = "Unknown";
     switch (patternType) {
         case Device::JamPatternType::Random: patternName = "Random"; break;
         case Device::JamPatternType::Alternating: patternName = "Alternating"; break;
@@ -1689,9 +1691,9 @@ void CC1101Worker::handleStartJam(int module, float frequency, int power,
     delay(10);
     
     // Log key CC1101 registers
-    byte freq2 = m.getRegisterValue(0x0D);  // FREQ2
-    byte freq1 = m.getRegisterValue(0x0E);  // FREQ1
-    byte freq0 = m.getRegisterValue(0x0F);  // FREQ0
+    [[maybe_unused]] byte freq2 = m.getRegisterValue(0x0D);  // FREQ2
+    [[maybe_unused]] byte freq1 = m.getRegisterValue(0x0E);  // FREQ1
+    [[maybe_unused]] byte freq0 = m.getRegisterValue(0x0F);  // FREQ0
     
     ESP_LOGI(TAG, "CC1101 FREQ: 0x%02X%02X%02X (%.2f MHz), power=%d", 
              freq2, freq1, freq0, frequency, power);
@@ -1845,7 +1847,7 @@ void CC1101Worker::processJamming(int module) {
     static int logCounter[CC1101_NUM_MODULES] = {0, 0};
     if (++logCounter[module] % 100 == 0) {
         // Convert pattern type to string for logging
-        const char* patternName = "Unknown";
+        [[maybe_unused]] const char* patternName = "Unknown";
         switch (jamConfig.patternType) {
             case Device::JamPatternType::Random: patternName = "Random"; break;
             case Device::JamPatternType::Alternating: patternName = "Alternating"; break;
@@ -1858,9 +1860,9 @@ void CC1101Worker::processJamming(int module) {
                  jamConfig.power, patternName, static_cast<int>(jamConfig.patternType), millis() - jamConfig.startTimeMs);
         
         // Log current frequency register
-        byte freq2 = m.getRegisterValue(0x0D);
-        byte freq1 = m.getRegisterValue(0x0E);
-        byte freq0 = m.getRegisterValue(0x0F);
+        [[maybe_unused]] byte freq2 = m.getRegisterValue(0x0D);
+        [[maybe_unused]] byte freq1 = m.getRegisterValue(0x0E);
+        [[maybe_unused]] byte freq0 = m.getRegisterValue(0x0F);
         ESP_LOGI(TAG, "[JAM] Module %d FREQ registers: 0x%02X%02X%02X", module, freq2, freq1, freq0);
     }
     

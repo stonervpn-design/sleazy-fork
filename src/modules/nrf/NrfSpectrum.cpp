@@ -13,7 +13,7 @@
 #include "BinaryMessages.h"
 #include "esp_log.h"
 
-static const char* TAG = "NrfSpectrum";
+[[maybe_unused]] static const char* TAG = "NrfSpectrum";
 
 // Static members
 volatile bool NrfSpectrum::running_     = false;

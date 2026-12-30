@@ -14,7 +14,7 @@
 #include "SD.h"
 #include "esp_log.h"
 
-static const char* TAG = "MouseJack";
+[[maybe_unused]] static const char* TAG = "MouseJack";
 
 // ── Tuning constants ────────────────────────────────────────────
 // How many times to check for RX data on each channel during scan.

@@ -154,7 +154,7 @@ private:
 
         const char* mfName = "Unknown";
         uint32_t cnt = 0;
-        bool found = matchKey(hop, btn, serial, mfName, cnt);
+        matchKey(hop, btn, serial, mfName, cnt);
 
         result_.protocolName = PROTOCOL_NAME;
         result_.data = rawFix;
