@@ -42,11 +42,17 @@ public:
         case StepCheckPreamble:
             if (DURATION_DIFF(duration, t.te_long) <= t.te_delta) {
                 headerCount_++;
-            } else if (headerCount_ >= 100 &&
-                       DURATION_DIFF(duration, t.te_short) <= t.te_delta && level) {
-                parserStep_ = StepCollectRawBits;
-                addBit(1);
-                manchesterState_ = 1;
+            } else if (DURATION_DIFF(duration, t.te_short) <= t.te_delta) {
+                // Upstream kia_v2.c: a HIGH short after >=100 longs is the sync
+                // (MSB=1 injected here); any other short - notably a real fob's
+                // explicit LOW-short sync - is IGNORED and we stay in preamble.
+                // The old code hit the else below and reset on that LOW short, so
+                // a real Kia fob aborted mid-decode and had to re-acquire later.
+                if (headerCount_ >= 100 && level) {
+                    parserStep_ = StepCollectRawBits;
+                    addBit(1);
+                    manchesterState_ = 1;
+                }
             } else {
                 parserStep_ = StepReset;
             }

@@ -161,31 +161,35 @@ private:
     }
 
     bool decryptAndExtract() {
-        // Assemble 16-byte encrypted block from parts
-        uint8_t encrypted[16];
-        for (int i = 0; i < 8; i++) {
-            // KNOWN BROKEN: this block does NOT match upstream kia_v6.c and will
-            // not decrypt a real Kia V6 frame. The CRC gate below then rejects it,
-            // so it fails safe (no false positives) but Kia V6 is never recognised.
-            // A faithful re-port must: (1) bit-invert each stored half (~); (2) use
-            // AES block = frame bits [16..143] as part1_high[15:0], part1_low[31:0],
-            // part2_high[31:0], part2_low[31:0], part3[15:0] - the top 16 bits of
-            // part1 are the fx header and are excluded; (3) include part3 (last 16
-            // bits); (4) derive the key with 32-bit word masks 0x84AF25FB /
-            // 0x638766AB, not the XOR_MASK byte arrays below. Requires the real
-            // keystore + on-hardware verification; left as-is pending that re-port.
-            encrypted[i]     = (part1Lo_ >> ((7 - i) * 8)) & 0xFF;
-            encrypted[8 + i] = (part2Lo_ >> ((7 - i) * 8)) & 0xFF;
-        }
+        // Reconstruct upstream's stored parts. kia_v6.c bit-inverts (~) each 32-bit
+        // half of the two 64-bit sections and the last 16 bits; part1Lo_/part2Lo_
+        // hold the raw MSB-first bits, part1Hi_/part2Hi_ are unused (<=64 bits/half).
+        const uint32_t sp1h = ~(uint32_t)((part1Lo_ >> 32) & 0xFFFFFFFF);
+        const uint32_t sp1l = ~(uint32_t)(part1Lo_ & 0xFFFFFFFF);
+        const uint32_t sp2h = ~(uint32_t)((part2Lo_ >> 32) & 0xFFFFFFFF);
+        const uint32_t sp2l = ~(uint32_t)(part2Lo_ & 0xFFFFFFFF);
+        const uint16_t dp3  = (uint16_t)(~(uint16_t)part3_);
 
-        // Derive AES key from keystore
+        // AES block = frame bits [16..143] (upstream kia_v6_decrypt). The top 16
+        // bits of part1 are the fx header and are excluded from the block.
+        uint8_t encrypted[16];
+        encrypted[0]  = (sp1h >> 8) & 0xFF;  encrypted[1]  = sp1h & 0xFF;
+        encrypted[2]  = (sp1l >> 24) & 0xFF; encrypted[3]  = (sp1l >> 16) & 0xFF;
+        encrypted[4]  = (sp1l >> 8) & 0xFF;  encrypted[5]  = sp1l & 0xFF;
+        encrypted[6]  = (sp2h >> 24) & 0xFF; encrypted[7]  = (sp2h >> 16) & 0xFF;
+        encrypted[8]  = (sp2h >> 8) & 0xFF;  encrypted[9]  = sp2h & 0xFF;
+        encrypted[10] = (sp2l >> 24) & 0xFF; encrypted[11] = (sp2l >> 16) & 0xFF;
+        encrypted[12] = (sp2l >> 8) & 0xFF;  encrypted[13] = sp2l & 0xFF;
+        encrypted[14] = (dp3 >> 8) & 0xFF;   encrypted[15] = dp3 & 0xFF;
+
+        // Derive AES key (upstream get_kia_v6_aes_key): per-32-bit-word XOR with
+        // the real masks, big-endian packed. Verified: keystore A/B 0x638664A880AA23FC
+        // / 0x6B8E6CA088A22BF4 -> AES key 000102..0F. kiaV6KeyA_/B_ default to 0
+        // (setKeys() is the load hook); with no real Kia V6 manufacturer key the
+        // derived key will not match, so the CRC gate rejects the frame (fails safe).
         uint8_t aesKey[16];
-        uint64_t keyA = kiaV6KeyA_;
-        uint64_t keyB = kiaV6KeyB_;
-        for (int i = 0; i < 8; i++) {
-            aesKey[i]     = ((keyA >> ((7 - i) * 8)) & 0xFF) ^ XOR_MASK_HIGH[i];
-            aesKey[8 + i] = ((keyB >> ((7 - i) * 8)) & 0xFF) ^ XOR_MASK_LOW[i];
-        }
+        deriveAesHalf(kiaV6KeyA_, aesKey);
+        deriveAesHalf(kiaV6KeyB_, aesKey + 8);
 
         // AES-128 decrypt
         uint8_t decrypted[16];
@@ -222,8 +226,18 @@ private:
         return true;
     }
 
-    static constexpr uint8_t XOR_MASK_HIGH[8] = {0xA5, 0x5A, 0xA5, 0x5A, 0xA5, 0x5A, 0xA5, 0x5A};
-    static constexpr uint8_t XOR_MASK_LOW[8]  = {0x5A, 0xA5, 0x5A, 0xA5, 0x5A, 0xA5, 0x5A, 0xA5};
+    static constexpr uint32_t KIA_V6_XOR_MASK_HIGH = 0x638766AB;
+    static constexpr uint32_t KIA_V6_XOR_MASK_LOW  = 0x84AF25FB;
+
+    // upstream get_kia_v6_aes_key: one 64-bit half of the AES key from one keystore
+    // word - XOR the high/low 32-bit words with the masks, then big-endian pack.
+    static void deriveAesHalf(uint64_t keystore, uint8_t* out) {
+        const uint32_t hi = (uint32_t)((keystore >> 32) & 0xFFFFFFFF);
+        const uint32_t lo = (uint32_t)(keystore & 0xFFFFFFFF);
+        const uint64_t val = ((uint64_t)(KIA_V6_XOR_MASK_HIGH ^ hi) << 32) |
+                             (uint32_t)(lo ^ KIA_V6_XOR_MASK_LOW);
+        for (int i = 0; i < 8; i++) out[i] = (uint8_t)((val >> (56 - i * 8)) & 0xFF);
+    }
 
     static uint64_t kiaV6KeyA_;
     static uint64_t kiaV6KeyB_;

@@ -313,9 +313,8 @@ private:
     }
 
 public:
-    /// Decode Ford fields directly from key1/key2 (data-level, no RF). Used by
-    /// decodeFord() and by the forward-code self-test to verify the obfuscation
-    /// and CRC math without the Manchester encoder.
+    /// Decode Ford fields directly from key1/key2 (data-level, no RF):
+    /// deobfuscation + CRC math. This is the live 80-bit decode path.
     static bool decodeFields(uint64_t key1, uint16_t key2, uint32_t& serial,
                              uint8_t& button, uint32_t& counter, bool& crcValid) {
         uint8_t buf[13] = {0};
@@ -347,96 +346,7 @@ public:
         return true;
     }
 
-private:
-    /// Decode Ford V0 (exact port of decode_ford_v0)
-    bool decodeFord() {
-        uint8_t buf[13] = {0};
 
-        // Unpack key1 big-endian (NO inversion)
-        for (int i = 0; i < 8; ++i) {
-            buf[i] = (uint8_t)(key1_ >> (56 - i * 8));
-        }
-        buf[8] = (uint8_t)(key2_ >> 8);   // BS byte
-        buf[9] = (uint8_t)(key2_ & 0xFF); // CRC byte
-
-        // BS parity calculation
-        uint8_t tmp = buf[8];
-        uint8_t bs  = tmp;
-        uint8_t parity = 0;
-        uint8_t parity_any = (tmp != 0);
-        while (tmp) {
-            parity ^= (tmp & 1);
-            tmp >>= 1;
-        }
-        buf[11] = parity_any ? parity : 0;
-
-        // XOR deobfuscation (conditional byte and limit)
-        uint8_t xor_byte;
-        uint8_t limit;
-        if (buf[11]) {
-            xor_byte = buf[7];
-            limit = 7;
-        } else {
-            xor_byte = buf[6];
-            limit = 6;
-        }
-
-        for (int idx = 1; idx < limit; ++idx) {
-            buf[idx] ^= xor_byte;
-        }
-
-        if (buf[11] == 0) {
-            buf[7] ^= xor_byte;
-        }
-
-        // Mixed byte swap (buf[6] ↔ buf[7] interleaved)
-        uint8_t orig_b7 = buf[7];
-        buf[7]  = (orig_b7 & 0xAA)  | (buf[6] & 0x55);
-        uint8_t mixed = (buf[6] & 0xAA) | (orig_b7 & 0x55);
-        buf[12] = mixed;
-        buf[6]  = mixed;
-
-        // Serial: 32-bit from buf[1..4] (LE read → byte-swap to BE)
-        uint32_t serial_le = ((uint32_t)buf[1]) |
-                             ((uint32_t)buf[2] << 8) |
-                             ((uint32_t)buf[3] << 16) |
-                             ((uint32_t)buf[4] << 24);
-        uint32_t serial = ((serial_le & 0xFF) << 24) |
-                          (((serial_le >> 8)  & 0xFF) << 16) |
-                          (((serial_le >> 16) & 0xFF) << 8) |
-                          ((serial_le >> 24) & 0xFF);
-
-        // Button: buf[5] bits 6..3 (matches upstream decode_ford_v0)
-        uint8_t button = (buf[5] >> 3) & 0x0F;
-
-        // Counter: 19-bit from buf[5] bits 2..0 + buf[6..7]
-        uint32_t counter = ((uint32_t)(buf[5] & 0x07) << 16) |
-                           ((uint32_t)buf[6] << 8) |
-                           buf[7];
-
-        // BS magic
-        uint8_t bsMagic = bs + ((bs & 0x80) ? 0x80 : 0) -
-                          (button << 4) - (uint8_t)(counter & 0xFF);
-
-        // CRC verification
-        bool crcValid = verifyCrc(key1_, key2_);
-
-        result_.data = key1_;
-        result_.data2 = key2_;
-        result_.dataBits = 64;
-        result_.protocolName = PROTOCOL_NAME;
-        result_.serial = serial;
-        result_.button = button;
-        result_.counter = counter;
-        result_.bsMagic = bsMagic;
-        result_.crc = (uint8_t)(key2_ & 0xFF);
-        result_.crcValid = crcValid;
-        result_.canEmulate = true;
-        result_.encrypted = false;
-
-        parserStep_ = StepReset;
-        return true;
-    }
 };
 
 PP_REGISTER_PROTOCOL(PPFordV0)
