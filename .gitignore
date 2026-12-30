@@ -26,3 +26,7 @@ mobile_app/windows/flutter/ephemeral/
 # local build artifacts / captures — never push
 backups/
 serial_log.txt
+
+# Python bytecode / caches
+__pycache__/
+*.pyc
