@@ -1,4 +1,4 @@
-import 'dart:typed_data';
+import 'package:flutter/foundation.dart';
 
 /// Binary message types from firmware (0x80-0xFF)
 enum BinaryMessageType {
@@ -1412,12 +1412,9 @@ class BinaryMessageParser {
             },
           };
 
-        default:
-          print('Unsupported binary message type: 0x${data[0].toRadixString(16)}');
-          return null;
       }
     } catch (e) {
-      print('Error parsing binary message: $e');
+      debugPrint('Error parsing binary message: $e');
       return null;
     }
   }

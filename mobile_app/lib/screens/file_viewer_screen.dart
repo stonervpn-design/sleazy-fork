@@ -1,6 +1,5 @@
 import 'dart:convert';
 import 'dart:io';
-import 'dart:typed_data';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:provider/provider.dart';
@@ -11,7 +10,6 @@ import '../providers/ble_provider.dart';
 import '../providers/notification_provider.dart';
 import '../services/file_parsers/file_parser_factory.dart';
 import '../services/file_parsers/base_file_parser.dart';
-import '../services/signal_processing/signal_data.dart';
 import '../widgets/transmit_file_dialog.dart';
 import '../theme/app_colors.dart';
 
@@ -88,7 +86,7 @@ class _FileViewerScreenState extends State<FileViewerScreen>
       // based on pathType (0-3=relative, 4-5=absolute)
       String filePath = widget.filePath;
       
-      print('Loading file: path="$filePath", pathType=${widget.pathType}');
+      debugPrint('Loading file: path="$filePath", pathType=${widget.pathType}');
       
       // Read file from ESP (pathType determines how path is interpreted)
       final content = await bleProvider.readFileContent(filePath, pathType: widget.pathType);
@@ -209,7 +207,7 @@ class _FileViewerScreenState extends State<FileViewerScreen>
     try {
       // Convert string to bytes for saving
       final bytes = Uint8List.fromList(utf8.encode(content));
-      print('_saveFileToDevice: Starting save process for file: ${widget.fileItem.name}, size: ${bytes.length} bytes');
+      debugPrint('_saveFileToDevice: Starting save process for file: ${widget.fileItem.name}, size: ${bytes.length} bytes');
       
       // On Android and iOS FilePicker.saveFile requires byte data
       String? outputFile = await FilePicker.platform.saveFile(
@@ -220,13 +218,13 @@ class _FileViewerScreenState extends State<FileViewerScreen>
       );
       
       if (outputFile != null && outputFile.isNotEmpty) {
-        print('_saveFileToDevice: File saved successfully to: $outputFile');
+        debugPrint('_saveFileToDevice: File saved successfully to: $outputFile');
         
         // Verify file actually exists
         final file = File(outputFile);
         if (await file.exists()) {
           final fileSize = await file.length();
-          print('_saveFileToDevice: File verified, size: $fileSize bytes');
+          debugPrint('_saveFileToDevice: File verified, size: $fileSize bytes');
           
           if (mounted) {
             final notificationProvider = Provider.of<NotificationProvider>(context, listen: false);
@@ -245,7 +243,7 @@ class _FileViewerScreenState extends State<FileViewerScreen>
           }
         }
       } else {
-        print('_saveFileToDevice: User cancelled save dialog, copying to clipboard');
+        debugPrint('_saveFileToDevice: User cancelled save dialog, copying to clipboard');
         // If user cancelled save, copy to clipboard
         await Clipboard.setData(ClipboardData(text: content));
         
@@ -255,10 +253,10 @@ class _FileViewerScreenState extends State<FileViewerScreen>
         }
       }
     } catch (e) {
-      print('_saveFileToDevice: Error during save: $e');
+      debugPrint('_saveFileToDevice: Error during save: $e');
       // On error save to Downloads folder as fallback (user-accessible)
       try {
-        print('_saveFileToDevice: Trying fallback to Downloads directory');
+        debugPrint('_saveFileToDevice: Trying fallback to Downloads directory');
         final downloadsDir = await _getDownloadsDirectory();
         final fileName = widget.fileItem.name;
         final file = File('${downloadsDir.path}/$fileName');
@@ -267,7 +265,7 @@ class _FileViewerScreenState extends State<FileViewerScreen>
         // Verify file was actually saved
         if (await file.exists()) {
           final fileSize = await file.length();
-          print('_saveFileToDevice: File saved to Downloads, size: $fileSize bytes');
+          debugPrint('_saveFileToDevice: File saved to Downloads, size: $fileSize bytes');
           
           if (mounted) {
             final notificationProvider = Provider.of<NotificationProvider>(context, listen: false);
@@ -277,7 +275,7 @@ class _FileViewerScreenState extends State<FileViewerScreen>
           throw Exception('File was written but does not exist');
         }
       } catch (e2) {
-        print('_saveFileToDevice: Fallback also failed: $e2');
+        debugPrint('_saveFileToDevice: Fallback also failed: $e2');
         // Last resort - copy to clipboard
         await Clipboard.setData(ClipboardData(text: content));
         
@@ -328,57 +326,6 @@ class _FileViewerScreenState extends State<FileViewerScreen>
     );
   }
 
-  Widget _buildHexView(String content) {
-    final bytes = content.codeUnits;
-    final hexLines = <String>[];
-    
-    for (int i = 0; i < bytes.length; i += 16) {
-      final lineBytes = bytes.skip(i).take(16).toList();
-      final hexPart = lineBytes
-          .map((b) => b.toRadixString(16).padLeft(2, '0'))
-          .join(' ');
-      final asciiPart = lineBytes
-          .map((b) => b >= 32 && b <= 126 ? String.fromCharCode(b) : '.')
-          .join('');
-      
-      hexLines.add('${i.toRadixString(16).padLeft(8, '0')}: $hexPart | $asciiPart');
-    }
-    
-    return ListView.builder(
-      padding: const EdgeInsets.all(16),
-      itemCount: hexLines.length,
-      itemBuilder: (context, index) {
-        return SelectableText(
-          hexLines[index],
-          style: const TextStyle(
-            fontFamily: 'monospace',
-            fontSize: 12,
-          ),
-        );
-      },
-    );
-  }
-
-  Widget _buildJsonView(String content) {
-    try {
-      final jsonData = jsonDecode(content);
-      final formattedJson = const JsonEncoder.withIndent('  ').convert(jsonData);
-      
-      return SingleChildScrollView(
-        padding: const EdgeInsets.all(16),
-        child: SelectableText(
-          formattedJson,
-          style: const TextStyle(
-            fontFamily: 'monospace',
-            fontSize: 14,
-          ),
-        ),
-      );
-    } catch (e) {
-      return _buildTextView(content);
-    }
-  }
-
   Widget _buildTextView(String content) {
     return SingleChildScrollView(
       padding: const EdgeInsets.all(16),
@@ -393,7 +340,33 @@ class _FileViewerScreenState extends State<FileViewerScreen>
   }
 
   Widget _buildImageView(String content) {
-    // TODO: Implement image preview for supported formats
+    // The file arrives as a string, so recover its raw bytes (latin1 maps
+    // byte values 0-255 1:1). Data that is not a decodable image falls back
+    // to the unsupported view via Image.memory's errorBuilder.
+    Uint8List? bytes;
+    try {
+      bytes = latin1.encode(content);
+    } catch (_) {
+      bytes = null;
+    }
+    if (bytes != null && bytes.isNotEmpty) {
+      return Center(
+        child: InteractiveViewer(
+          minScale: 0.5,
+          maxScale: 4.0,
+          child: Image.memory(
+            bytes,
+            fit: BoxFit.contain,
+            gaplessPlayback: true,
+            errorBuilder: (context, error, stackTrace) => _buildImageUnsupported(),
+          ),
+        ),
+      );
+    }
+    return _buildImageUnsupported();
+  }
+
+  Widget _buildImageUnsupported() {
     return Center(
       child: Column(
         mainAxisAlignment: MainAxisAlignment.center,
@@ -638,16 +611,6 @@ class _FileViewerScreenState extends State<FileViewerScreen>
     );
   }
 
-  Widget _buildHexTab() {
-    if (fileContent == null) {
-      return Center(
-        child: Text(AppLocalizations.of(context)!.noContentAvailable),
-      );
-    }
-    
-    return _buildHexView(fileContent!);
-  }
-
   Widget _buildRawTab() {
     if (fileContent == null) {
       if (errorMessage != null) {
@@ -686,6 +649,10 @@ class _FileViewerScreenState extends State<FileViewerScreen>
       );
     }
     
+    const imageExtensions = {'png', 'jpg', 'jpeg', 'gif', 'bmp', 'webp'};
+    if (imageExtensions.contains(fileExtension)) {
+      return _buildImageView(fileContent!);
+    }
     return _buildTextView(fileContent!);
   }
 
@@ -737,7 +704,7 @@ class _FileViewerScreenState extends State<FileViewerScreen>
                   switch (value) {
                     case 'copy':
                       await Clipboard.setData(ClipboardData(text: fileContent!));
-                      if (mounted) {
+                      if (context.mounted) {
                         final notificationProvider = Provider.of<NotificationProvider>(context, listen: false);
                         notificationProvider.showInfo(AppLocalizations.of(context)!.fileContentCopiedToClipboard);
                       }
@@ -851,7 +818,7 @@ class _FileViewerScreenState extends State<FileViewerScreen>
                   controller: _tabController,
                   indicatorColor: Theme.of(context).colorScheme.onPrimary,
                   labelColor: Theme.of(context).colorScheme.onPrimary,
-                  unselectedLabelColor: Theme.of(context).colorScheme.onPrimary.withOpacity(0.7),
+                  unselectedLabelColor: Theme.of(context).colorScheme.onPrimary.withValues(alpha: 0.7),
                   labelStyle: const TextStyle(fontSize: 13),
                   labelPadding: const EdgeInsets.symmetric(horizontal: 8),
                   tabs: hasParser ? [

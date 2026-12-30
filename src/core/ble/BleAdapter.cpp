@@ -8,7 +8,7 @@
 #include <cstdio>
 #include "ConfigManager.h"
 
-static const char* TAG = "BleAdapter";
+[[maybe_unused]] static const char* TAG = "BleAdapter";
 
 extern ClientsManager& clients;
 
@@ -329,7 +329,7 @@ void BleAdapter::handleChunkedCommand(uint8_t chunkId, uint8_t chunkNum, uint8_t
             return;
         }
         
-        uint8_t messageType = payload[0];
+        [[maybe_unused]] uint8_t messageType = payload[0];
         ESP_LOGD(TAG, "Chunked command type: 0x%02X", messageType);
         
         // For chunked commands, we'll process them as single commands for now
@@ -589,7 +589,7 @@ void BleAdapter::notifyError(const char *errorMsg) {
 }
 
 bool BleAdapter::moduleExists(uint8_t module) {
-    return module >= 0 && module < CC1101_NUM_MODULES;
+    return module < CC1101_NUM_MODULES;
 }
 
 
@@ -765,7 +765,7 @@ bool BleAdapter::handleUploadChunk(uint8_t chunkId, uint8_t chunkNum, uint8_t to
         
         // Check if all chunks received
         if (chunkNum >= totalChunks) {
-            size_t fileSize = uploadState.file.size();
+            [[maybe_unused]] size_t fileSize = uploadState.file.size();
             uploadState.file.close();
             uploadState.isActive = false;
             

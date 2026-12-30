@@ -2,7 +2,7 @@
 #include "SubGhzProtocol.h"
 #include "esp_log.h"
 
-static const char* TAG = "ProtocolDecoder";
+[[maybe_unused]] static const char* TAG = "ProtocolDecoder";
 
 // Minimum samples required for decoding
 static constexpr size_t MIN_SAMPLES_FOR_DECODE = 10;

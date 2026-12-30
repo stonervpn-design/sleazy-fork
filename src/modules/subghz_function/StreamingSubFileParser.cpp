@@ -2,7 +2,7 @@
 #include "esp_log.h"
 #include <sstream>
 
-static const char* TAG = "StreamingParser";
+[[maybe_unused]] static const char* TAG = "StreamingParser";
 
 bool StreamingSubFileParser::parseHeader(const char* filePath, SubFileHeader& header) {
     File file = SD.open(filePath, FILE_READ);

@@ -1,7 +1,7 @@
 #include "FrequencyAnalyzer.h"
 #include "esp_log.h"
 
-static const char* TAG = "FrequencyAnalyzer";
+[[maybe_unused]] static const char* TAG = "FrequencyAnalyzer";
 
 // Hard ceiling on collected scan points. A wide span with a small step (e.g.
 // 300-928 MHz @ 0.01 = ~62,800 points) would otherwise reserve()/grow the

@@ -2,7 +2,7 @@
 
 SemaphoreHandle_t ModuleCc1101::rwSemaphore = xSemaphoreCreateMutex();
 
-static const char* TAG = "Cc1101Config";
+[[maybe_unused]] static const char* TAG = "Cc1101Config";
 
 ModuleCc1101 moduleCC1101State[] = {ModuleCc1101(CC1101_SCK, CC1101_MISO, CC1101_MOSI, CC1101_SS0, MOD0_GDO2, MOD0_GDO0, MODULE_1),
                                     ModuleCc1101(CC1101_SCK, CC1101_MISO, CC1101_MOSI, CC1101_SS1, MOD1_GDO2, MOD1_GDO0, MODULE_2)};

@@ -150,7 +150,7 @@ private:
         result_.data = decodeData_;
         result_.dataBits = 49;
         result_.protocolName = PROTOCOL_NAME;
-        result_.serial = (uint32_t)(decodeData_ >> 8);
+        result_.serial = (uint32_t)(((decodeData_ >> 12) & 0xFFFFFF00ULL) | ((decodeData_ >> 8) & 0xFF));
         result_.crc = (uint8_t)(decodeData_ & 0xFF);
         result_.crcValid = true;
         result_.encrypted = false;

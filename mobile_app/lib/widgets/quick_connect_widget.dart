@@ -271,7 +271,7 @@ class QuickConnectWidget extends StatelessWidget {
       // Save this device for future quick connections
       await bleProvider.saveKnownDevice(device.id.toString());
     } catch (e) {
-      print('Connection failed: $e');
+      debugPrint('Connection failed: $e');
     }
   }
 

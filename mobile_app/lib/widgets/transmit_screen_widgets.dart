@@ -1,7 +1,5 @@
 import 'package:flutter/material.dart';
-import 'package:flutter/services.dart';
 import '../l10n/app_localizations.dart';
-import '../services/cc1101/cc1101_values.dart';
 
 /// Widget for signal preview
 class SignalPreviewWidget extends StatelessWidget {
@@ -122,9 +120,9 @@ class SignalPreviewWidget extends StatelessWidget {
             ...displaySamples.map((sample) => Container(
               padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
               decoration: BoxDecoration(
-                color: Colors.blue.withOpacity(0.1),
+                color: Colors.blue.withValues(alpha: 0.1),
                 borderRadius: BorderRadius.circular(4),
-                border: Border.all(color: Colors.blue.withOpacity(0.3)),
+                border: Border.all(color: Colors.blue.withValues(alpha: 0.3)),
               ),
               child: Text(
                 sample,
@@ -135,9 +133,9 @@ class SignalPreviewWidget extends StatelessWidget {
               Container(
                 padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
                 decoration: BoxDecoration(
-                  color: Colors.grey.withOpacity(0.1),
+                  color: Colors.grey.withValues(alpha: 0.1),
                   borderRadius: BorderRadius.circular(4),
-                  border: Border.all(color: Colors.grey.withOpacity(0.3)),
+                  border: Border.all(color: Colors.grey.withValues(alpha: 0.3)),
                 ),
                 child: Text(
                   l10n.moreSamples(samples.length - 20),
@@ -310,7 +308,7 @@ class TransmitStatusWidget extends StatelessWidget {
               const SizedBox(height: 16),
               LinearProgressIndicator(
                 value: progress! / 100.0,
-                backgroundColor: Colors.grey.withOpacity(0.3),
+                backgroundColor: Colors.grey.withValues(alpha: 0.3),
               ),
               const SizedBox(height: 8),
               Text(AppLocalizations.of(context)!.percentComplete(progress!)),

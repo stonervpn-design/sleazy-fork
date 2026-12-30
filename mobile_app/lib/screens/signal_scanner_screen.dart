@@ -32,7 +32,6 @@ class _SignalScannerScreenState extends State<SignalScannerScreen>
   // Dynamic spectrogram state: frequency → current RSSI level (decays over time)
   final Map<double, double> _spectrumLevels = {};
   Timer? _decayTimer;
-  int _lastSignalCount = 0; // Track signal list changes
 
   // All 18 frequencies matching the firmware's signalDetectionFrequencies[]
   final List<double> _scanFrequencies = [
@@ -550,10 +549,10 @@ class _SignalScannerScreenState extends State<SignalScannerScreen>
                                   gradient: LinearGradient(
                                     begin: Alignment.bottomCenter,
                                     end: Alignment.topCenter,
-                                    colors: [color.withOpacity(0.6), color],
+                                    colors: [color.withValues(alpha: 0.6), color],
                                   ),
                                   boxShadow: pct > 0.15
-                                      ? [BoxShadow(color: color.withOpacity(0.4), blurRadius: 6)]
+                                      ? [BoxShadow(color: color.withValues(alpha: 0.4), blurRadius: 6)]
                                       : null,
                                 ),
                               ),

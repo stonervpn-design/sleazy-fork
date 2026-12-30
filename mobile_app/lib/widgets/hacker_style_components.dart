@@ -142,7 +142,7 @@ class HackerTextField extends StatelessWidget {
         disabledBorder: OutlineInputBorder(
           borderRadius: BorderRadius.circular(6),
           borderSide: BorderSide(
-            color: AppColors.borderDefault.withOpacity(0.4),
+            color: AppColors.borderDefault.withValues(alpha: 0.4),
             width: 1,
           ),
         ),

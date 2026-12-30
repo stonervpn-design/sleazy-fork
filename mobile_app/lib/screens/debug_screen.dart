@@ -97,7 +97,7 @@ class _DebugScreenState extends State<DebugScreen> {
                         ),
                         if (bleProvider.isConnected) ...[
                           const SizedBox(height: 8),
-                          Text(AppLocalizations.of(context)!.deviceLabel(bleProvider.savedDeviceName ?? 'Unknown')),
+                          Text(AppLocalizations.of(context)!.deviceLabel(bleProvider.savedDeviceName.isEmpty ? 'Unknown' : bleProvider.savedDeviceName)),
                           Text(AppLocalizations.of(context)!.deviceIdLabel(bleProvider.savedDeviceId ?? 'Unknown')),
                         ],
                       ],

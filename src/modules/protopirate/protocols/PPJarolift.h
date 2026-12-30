@@ -161,7 +161,7 @@ private:
         uint32_t cnt = 0, seed = 0;
         if (ret) {
             btn = (uint8_t)((key >> 60) & 0xF);
-            seed = ((decrypt >> 24) << 8) | (group >> 8);
+            seed = ((decrypt >> 24) << 8) | group;  // group is an 8-bit byte; >>8 was always 0
             cnt = decrypt & 0xFFFF;
         } else {
             serial = 0;

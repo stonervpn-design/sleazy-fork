@@ -210,12 +210,13 @@ class FileParserFactory {
   /// Register a new parser
   /// [parser] - new parser to register
   static void registerParser(BaseFileParser parser) {
-    // Check that parser is not already registered
-    final existingParser = _parsers.firstWhere(
-      (p) => p.runtimeType == parser.runtimeType,
-      orElse: () => throw ArgumentError('Parser already registered'),
-    );
-    
+    // Reject a duplicate registration of the same parser type.
+    final alreadyRegistered =
+        _parsers.any((p) => p.runtimeType == parser.runtimeType);
+    if (alreadyRegistered) {
+      throw ArgumentError('Parser already registered: ${parser.runtimeType}');
+    }
+
     _parsers.add(parser);
   }
   

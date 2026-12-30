@@ -20,7 +20,7 @@ class LocaleProvider extends ChangeNotifier {
         notifyListeners();
       }
     } catch (e) {
-      print('Error loading locale: $e');
+      debugPrint('Error loading locale: $e');
     }
   }
   
@@ -34,7 +34,7 @@ class LocaleProvider extends ChangeNotifier {
       final prefs = await SharedPreferences.getInstance();
       await prefs.setString(_localeKey, locale.languageCode);
     } catch (e) {
-      print('Error saving locale: $e');
+      debugPrint('Error saving locale: $e');
     }
   }
   

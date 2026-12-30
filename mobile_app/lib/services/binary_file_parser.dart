@@ -1,4 +1,4 @@
-import 'dart:typed_data';
+import 'package:flutter/foundation.dart';
 
 /// Binary file list parser for ESP32 device
 /// 
@@ -9,7 +9,7 @@ class BinaryFileParser {
   /// Parse a binary file list packet
   static BinaryFileListPacket? parsePacket(Uint8List data) {
     if (data.length < 8) {
-      print('BinaryFileParser: Packet too small (${data.length} bytes)');
+      debugPrint('BinaryFileParser: Packet too small (${data.length} bytes)');
       return null;
     }
     
@@ -24,7 +24,7 @@ class BinaryFileParser {
     offset += 3; // Skip reserved bytes
     
     if (data.length < packetSize) {
-      print('BinaryFileParser: Packet size mismatch (expected: $packetSize, got: ${data.length})');
+      debugPrint('BinaryFileParser: Packet size mismatch (expected: $packetSize, got: ${data.length})');
       return null;
     }
     
@@ -33,14 +33,14 @@ class BinaryFileParser {
     
     for (int i = 0; i < fileCount; i++) {
       if (offset >= data.length) {
-        print('BinaryFileParser: Unexpected end of data while parsing file $i');
+        debugPrint('BinaryFileParser: Unexpected end of data while parsing file $i');
         break;
       }
       
       final nameLength = data[offset++];
       
       if (offset + nameLength > data.length) {
-        print('BinaryFileParser: Name length exceeds packet bounds');
+        debugPrint('BinaryFileParser: Name length exceeds packet bounds');
         break;
       }
       
@@ -48,7 +48,7 @@ class BinaryFileParser {
       offset += nameLength;
       
       if (offset + 9 > data.length) {
-        print('BinaryFileParser: Not enough data for file entry');
+        debugPrint('BinaryFileParser: Not enough data for file entry');
         break;
       }
       

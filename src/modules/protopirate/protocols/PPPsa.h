@@ -218,46 +218,44 @@ private:
         buf[9] = k2 & 0xFF;
     }
 
+    // Upstream psa_calculate_checksum: nibble-sum of buf[2..7] scaled by 0x10.
+    // The old port used an XOR of bytes AND an invented first-stage XOR chain
+    // (buf[i]^=buf[i-1]); upstream psa.c has neither, so PSA 0x23 could never
+    // validate or decode a real frame. Both stages now match protopirate/psa.c.
     static uint8_t calculateChecksum(const uint8_t buf[10]) {
-        uint8_t cs = 0;
-        for (int i = 0; i < 9; i++) cs ^= buf[i];
-        return cs;
+        uint32_t cs = 0;
+        for (int i = 2; i < 8; i++) cs += (buf[i] & 0x0F) + ((buf[i] >> 4) & 0x0F);
+        return (uint8_t)((cs * 0x10) & 0xFF);
     }
 
-    static void directXorDecrypt(uint8_t buf[10]) {
-        // Single-pass XOR chain
-        for (int i = 8; i > 0; i--) {
-            buf[i] ^= buf[i - 1];
-        }
-    }
-
+    // psa_second_stage_xor_decrypt: exact inverse of the encrypt (verified by a
+    // 200k-trial round-trip). temp = copy_reverse(buf) = {b5,b4,b3,b2,b9,b8,b7,b6}.
     static void secondStageXor(uint8_t buf[10]) {
-        // 6-byte permutation XOR
-        static const uint8_t perm[] = {1, 3, 5, 7, 2, 4};
-        uint8_t tmp[6];
-        for (int i = 0; i < 6; i++) tmp[i] = buf[perm[i]];
-        for (int i = 0; i < 6; i++) buf[perm[i]] = tmp[i] ^ buf[perm[(i + 1) % 6]];
+        const uint8_t t0 = buf[5], t1 = buf[4], t2 = buf[3], t3 = buf[2];
+        const uint8_t t4 = buf[9], t5 = buf[8], t6 = buf[7], t7 = buf[6];
+        buf[2] = t0 ^ t6;
+        buf[3] = t2 ^ t0;
+        buf[4] = t6 ^ t3;
+        buf[5] = t7 ^ t1;
+        buf[6] = t3 ^ t1;
+        buf[7] = t6 ^ t4 ^ t5;
     }
 
     bool tryMode23() {
         uint8_t buf[10];
         setupByteBuffer(key1High_, key1Low_, key2Val_, buf);
 
-        // Direct XOR decrypt
-        directXorDecrypt(buf);
-        uint8_t cs = calculateChecksum(buf);
-        uint8_t key2h = buf[8];
+        // Validate: (checksum ^ key2_high) & 0xF0 == 0 (upstream psa_direct_xor_decrypt)
+        uint8_t checksum = calculateChecksum(buf);
+        if (((checksum ^ buf[8]) & 0xF0) != 0) return false;
 
-        if (((cs ^ key2h) & 0xF0) != 0) return false;
-
-        // Second stage
+        // Second-stage XOR decrypt, then extract (upstream psa_extract_fields_mode23)
         secondStageXor(buf);
-
-        // Extract fields
-        result_.serial = ((uint32_t)buf[1] << 16) |
-                         ((uint32_t)buf[2] << 8) | buf[3];
-        result_.counter = ((uint32_t)buf[4] << 8) | buf[5];
-        result_.button = buf[6];
+        result_.serial  = ((uint32_t)buf[2] << 16) |
+                          ((uint32_t)buf[3] << 8) | buf[4];
+        result_.counter = ((uint32_t)buf[5] << 8) | buf[6];
+        result_.button  = buf[8] & 0x0F;
+        result_.crc     = buf[7];
         result_.type = "Mode 0x23 (XOR)";
         return true;
     }

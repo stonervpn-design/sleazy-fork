@@ -20,7 +20,6 @@ APK versionName and the file names. A final release drops "-beta".
 from __future__ import annotations
 
 import argparse
-import datetime
 import glob
 import hashlib
 import json
@@ -50,6 +49,8 @@ PARTS = [("bootloader.bin", 0x1000), ("partitions.bin", 0x8000),
 # Branding: artwork sources (any size) in branding/source/; `icons` generates the rest.
 EMBLEM_SRC = BRANDING / "source" / "emblem.png"   # square logo on a solid background
 BANNER_SRC = BRANDING / "source" / "banner.png"   # wide banner (about 2.4:1)
+# Expected branding deliverables (relative to branding/), checked by `status`.
+BRAND_FILES = ("source/emblem.png", "source/banner.png", "app-logo-512.png", "app-icon-1024.png")
 ANDROID_ICON_SIZES = {"mdpi": 48, "hdpi": 72, "xhdpi": 96, "xxhdpi": 144, "xxxhdpi": 192}
 # Adaptive icon layers are 108dp; only the centre 66dp is guaranteed visible.
 ADAPTIVE_SIZES = {"mdpi": 108, "hdpi": 162, "xhdpi": 216, "xxhdpi": 324, "xxxhdpi": 432}

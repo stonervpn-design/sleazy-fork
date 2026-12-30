@@ -251,24 +251,24 @@ class BleProvider extends ChangeNotifier {
     try {
       // First try: Connect to known device if we have one
       if (_knownDeviceId != null) {
-        print('Attempting direct connection to known device: $_knownDeviceId');
+        debugPrint('Attempting direct connection to known device: $_knownDeviceId');
         statusMessage = 'connectingToKnownDevice'; // Key for localization
         notifyListeners();
         
         try {
           BluetoothDevice knownDevice = BluetoothDevice.fromId(_knownDeviceId!);
-          print('Created device object for known device: ${knownDevice.name} (${knownDevice.id})');
+          debugPrint('Created device object for known device: ${knownDevice.platformName} (${knownDevice.remoteId})');
           await connectToDevice(knownDevice);
           return; // Success, exit early
         } catch (e) {
-          print('Direct connection failed: $e');
+          debugPrint('Direct connection failed: $e');
           // Clear the known device if it's no longer available
           await _clearKnownDevice();
         }
       }
       
       // Second try: Scan for target device
-      print('Scanning for target device: $targetDeviceName');
+      debugPrint('Scanning for target device: $targetDeviceName');
       statusMessage = 'Scanning for device...';
       notifyListeners();
       
@@ -280,11 +280,11 @@ class BleProvider extends ChangeNotifier {
       // Look for target device in supported scan results
       List<ScanResult> supportedDevices = supportedScanResults;
       for (var result in supportedDevices) {
-        if (result.device.name == targetDeviceName) {
-          print('Found target device: ${result.device.id}');
+        if (result.device.platformName == targetDeviceName) {
+          debugPrint('Found target device: ${result.device.remoteId}');
           await connectToDevice(result.device);
           // Save this device for future quick connections
-          await saveKnownDevice(result.device.id.toString());
+          await saveKnownDevice(result.device.remoteId.toString());
           break;
         }
       }
@@ -405,10 +405,10 @@ class BleProvider extends ChangeNotifier {
       SharedPreferences prefs = await SharedPreferences.getInstance();
       _knownDeviceId = prefs.getString(_deviceIdKey);
       if (_knownDeviceId != null) {
-        print('Loaded known device ID: $_knownDeviceId');
+        debugPrint('Loaded known device ID: $_knownDeviceId');
       }
     } catch (e) {
-      print('Error loading known device: $e');
+      debugPrint('Error loading known device: $e');
     }
   }
 
@@ -417,7 +417,7 @@ class BleProvider extends ChangeNotifier {
       SharedPreferences prefs = await SharedPreferences.getInstance();
       _cpuTempOffsetDeciC = (prefs.getInt('cpuTempOffsetDeciC') ?? -200).clamp(-500, 500);
     } catch (e) {
-      print('Error loading cpu temp offset: $e');
+      debugPrint('Error loading cpu temp offset: $e');
     }
   }
   
@@ -426,9 +426,9 @@ class BleProvider extends ChangeNotifier {
       SharedPreferences prefs = await SharedPreferences.getInstance();
       await prefs.setString(_deviceIdKey, deviceId);
       _knownDeviceId = deviceId;
-      print('Saved known device ID: $deviceId');
+      debugPrint('Saved known device ID: $deviceId');
     } catch (e) {
-      print('Error saving known device: $e');
+      debugPrint('Error saving known device: $e');
     }
   }
   
@@ -437,9 +437,9 @@ class BleProvider extends ChangeNotifier {
       SharedPreferences prefs = await SharedPreferences.getInstance();
       await prefs.remove(_deviceIdKey);
       _knownDeviceId = null;
-      print('Cleared known device ID');
+      debugPrint('Cleared known device ID');
     } catch (e) {
-      print('Error clearing known device: $e');
+      debugPrint('Error clearing known device: $e');
     }
   }
   
@@ -524,17 +524,17 @@ class BleProvider extends ChangeNotifier {
       _scanResultsSubscription?.cancel();
       _scanResultsSubscription = FlutterBluePlus.scanResults.listen((results) {
         scanResults = results;
-        print('Scan results updated: ${results.length} devices found');
+        debugPrint('Scan results updated: ${results.length} devices found');
         
         // Log all devices
         for (var result in results) {
-          print('Found device: ${result.device.name} (${result.device.id})');
+          debugPrint('Found device: ${result.device.platformName} (${result.device.remoteId})');
         }
         
         // Log supported devices count only
         List<ScanResult> supportedDevices = supportedScanResults;
         if (supportedDevices.isNotEmpty) {
-          print('Found ${supportedDevices.length} supported device(s)');
+          debugPrint('Found ${supportedDevices.length} supported device(s)');
         }
         
         notifyListeners();
@@ -569,7 +569,7 @@ class BleProvider extends ChangeNotifier {
   List<ScanResult> get supportedScanResults {
     return scanResults.where((result) {
       // Primary method: Check for our Service UUID
-      if (result.advertisementData.serviceUuids.contains(evilCrowServiceUuid)) {
+      if (result.advertisementData.serviceUuids.contains(Guid(evilCrowServiceUuid))) {
         return true;
       }
       
@@ -592,7 +592,7 @@ class BleProvider extends ChangeNotifier {
       }
       
       // Fallback method: Check device name
-      String deviceName = result.device.name;
+      String deviceName = result.device.platformName;
       bool nameMatch = supportedDeviceNames.any((supportedName) => 
         deviceName.toLowerCase().contains(supportedName.toLowerCase()));
       
@@ -617,8 +617,8 @@ class BleProvider extends ChangeNotifier {
   Future<void> connectToDevice(BluetoothDevice device) async {
     try {
       statusMessage = 'connecting'; // Key for localization
-      _log('info', 'Attempting to connect to device', details: 'Device: ${device.name} (${device.id})');
-      print('Connecting to device: ${device.name} (${device.id})');
+      _log('info', 'Attempting to connect to device', details: 'Device: ${device.platformName} (${device.remoteId})');
+      debugPrint('Connecting to device: ${device.platformName} (${device.remoteId})');
       notifyListeners();
       
       // A running BLE scan blocks connection setup on Android. Stop it first.
@@ -681,9 +681,9 @@ class BleProvider extends ChangeNotifier {
       _connectionStateSubscription?.cancel();
       _connectionStateSubscription = device.connectionState.listen((state) {
         final nowConnected = state == BluetoothConnectionState.connected;
-        print('Connection state changed: $nowConnected');
+        debugPrint('Connection state changed: $nowConnected');
         if (!nowConnected) {
-          print('Device disconnected, resetting state');
+          debugPrint('Device disconnected, resetting state');
           // Capture intent before _resetConnectionState clears everything.
           final bool wasUserInitiated = _userInitiatedDisconnect;
           _userInitiatedDisconnect = false;
@@ -703,38 +703,38 @@ class BleProvider extends ChangeNotifier {
       
       // Find our service
       BluetoothService? targetService;
-      print('Discovered services:');
+      debugPrint('Discovered services:');
       for (BluetoothService service in services) {
-        print('  Service UUID: ${service.uuid.toString()}');
+        debugPrint('  Service UUID: ${service.uuid.toString()}');
         if (service.uuid.toString().toUpperCase() == serviceUuid.toUpperCase()) {
           targetService = service;
-          print('  Found target service!');
+          debugPrint('  Found target service!');
           break;
         }
       }
       
       if (targetService != null) {
         // Find characteristics
-        print('Target service characteristics:');
+        debugPrint('Target service characteristics:');
         for (BluetoothCharacteristic characteristic in targetService.characteristics) {
-          print('  Characteristic UUID: ${characteristic.uuid.toString()}');
+          debugPrint('  Characteristic UUID: ${characteristic.uuid.toString()}');
           if (characteristic.uuid.toString().toUpperCase() == txUuid.toUpperCase()) {
             txCharacteristic = characteristic;
-            print('  Found TX characteristic!');
+            debugPrint('  Found TX characteristic!');
           } else if (characteristic.uuid.toString().toUpperCase() == rxUuid.toUpperCase()) {
             rxCharacteristic = characteristic;
-            print('  Found RX characteristic!');
+            debugPrint('  Found RX characteristic!');
           }
         }
         
         if (txCharacteristic != null && rxCharacteristic != null) {
           isConnected = true;
           _autoReconnectAttempts = 0; // healthy link; clear any reconnect backoff
-          statusMessage = 'Connected to ${device.name}';
-          _log('info', 'Successfully connected to device', details: 'Device: ${device.name} (${device.id})');
+          statusMessage = 'Connected to ${device.platformName}';
+          _log('info', 'Successfully connected to device', details: 'Device: ${device.platformName} (${device.remoteId})');
           
           // Save this device for future quick connections
-          await saveKnownDevice(device.id.toString());
+          await saveKnownDevice(device.remoteId.toString());
           
          // Listen to notifications on RX characteristic (cancel previous on reconnect)
          await rxCharacteristic!.setNotifyValue(true);
@@ -742,10 +742,10 @@ class BleProvider extends ChangeNotifier {
          // Request MTU increase for better performance
          try {
            int mtu = await device.requestMtu(512);
-           print('MTU negotiated: $mtu');
+           debugPrint('MTU negotiated: $mtu');
            _log('info', 'MTU negotiated', details: 'MTU: $mtu');
          } catch (e) {
-           print('MTU negotiation failed: $e');
+           debugPrint('MTU negotiation failed: $e');
            _log('warning', 'MTU negotiation failed', details: 'Error: $e');
          }
 
@@ -779,11 +779,11 @@ class BleProvider extends ChangeNotifier {
             } catch (e) {
               // Fallback: log parse error (legacy chunk path removed)
               if (value.isNotEmpty && value[0] == 0xAA) {
-                print('BLE protocol parse error for 0xAA packet (${value.length} bytes): $e');
+                debugPrint('BLE protocol parse error for 0xAA packet (${value.length} bytes): $e');
               } else {
                 // Fallback to text processing
                 String message = String.fromCharCodes(value);
-                print('Received text: $message');
+                debugPrint('Received text: $message');
                 _log('debug', 'Received text', details: message);
                 // Old message handling removed - using firmware protocol now
               }
@@ -804,11 +804,11 @@ class BleProvider extends ChangeNotifier {
         }
       } else {
         statusMessage = 'Required service not found';
-        print('ERROR: Our custom service not found!');
-        print('Expected service: $serviceUuid');
-        print('Available services:');
+        debugPrint('ERROR: Our custom service not found!');
+        debugPrint('Expected service: $serviceUuid');
+        debugPrint('Available services:');
         for (BluetoothService service in services) {
-          print('  - ${service.uuid.toString()}');
+          debugPrint('  - ${service.uuid.toString()}');
         }
         await disconnect();
       }
@@ -914,10 +914,10 @@ class BleProvider extends ChangeNotifier {
     _autoReconnectAttempts = 0;
     if (connectedDevice != null) {
       try {
-        _log('info', 'Disconnecting from device', details: 'Device: ${connectedDevice!.name}');
+        _log('info', 'Disconnecting from device', details: 'Device: ${connectedDevice!.platformName}');
         await connectedDevice!.disconnect();
       } catch (e) {
-        print('Disconnect error: $e');
+        debugPrint('Disconnect error: $e');
         _log('error', 'Error during disconnect', details: 'Error: $e');
       }
     }
@@ -1044,7 +1044,7 @@ class BleProvider extends ChangeNotifier {
   Future<void> _sendCommandDirect(String command) async {
     // Wait for any ongoing write operation to complete
     while (_isWriting) {
-      print('Waiting for previous BLE write to complete...');
+      debugPrint('Waiting for previous BLE write to complete...');
       await Future.delayed(const Duration(milliseconds: 50));
     }
     
@@ -1053,14 +1053,14 @@ class BleProvider extends ChangeNotifier {
       final timeSinceLastCommand = DateTime.now().difference(_lastCommandTime!);
       if (timeSinceLastCommand < _commandCooldown) {
         final remainingTime = _commandCooldown - timeSinceLastCommand;
-        print('Command cooldown active, waiting: $command (${remainingTime.inMilliseconds}ms remaining)');
+        debugPrint('Command cooldown active, waiting: $command (${remainingTime.inMilliseconds}ms remaining)');
         await Future.delayed(remainingTime);
       }
     }
     
     _lastCommandTime = DateTime.now();
     
-    print('Sending command: "$command" (length: ${command.length})');
+    debugPrint('Sending command: "$command" (length: ${command.length})');
     _log('command', 'Sent command: $command');
     
     try {
@@ -1068,8 +1068,8 @@ class BleProvider extends ChangeNotifier {
       
       // Convert command to firmware protocol
       Uint8List commandBytes = _convertCommandToFirmwareProtocol(command);
-      print('Command bytes length: ${commandBytes.length}');
-      print('Command bytes: ${commandBytes.map((b) => b.toRadixString(16).padLeft(2, '0')).join(' ')}');
+      debugPrint('Command bytes length: ${commandBytes.length}');
+      debugPrint('Command bytes: ${commandBytes.map((b) => b.toRadixString(16).padLeft(2, '0')).join(' ')}');
       
       // Add timeout to BLE write
       await txCharacteristic!.write(commandBytes).timeout(
@@ -1078,7 +1078,7 @@ class BleProvider extends ChangeNotifier {
           throw Exception('BLE write timeout after 10 seconds');
         },
       );
-      print('BLE write completed successfully');
+      debugPrint('BLE write completed successfully');
       
       lastCommandMessage = 'Command sent: $command';
       // Don't update statusMessage for commands to avoid interfering with connection messages
@@ -1089,7 +1089,7 @@ class BleProvider extends ChangeNotifier {
         _startCommandTimeout(command);
       }
     } catch (e) {
-      print('BLE write failed: $e');
+      debugPrint('BLE write failed: $e');
       statusMessage = 'Send error: $e';
       _log('error', 'Failed to send command', details: 'Command: $command, Error: $e');
       notifyListeners();
@@ -1117,7 +1117,7 @@ class BleProvider extends ChangeNotifier {
         : _commandTimeoutDuration;
     
     _commandTimeout = Timer(timeoutDuration, () {
-      print('Command timeout: $command');
+      debugPrint('Command timeout: $command');
       _log('warning', 'Command timeout - no response received', details: 'Command: $command');
       
       // Reset file loading state
@@ -1189,7 +1189,7 @@ class BleProvider extends ChangeNotifier {
     // Set timeout for file list loading
     _fileListTimeout = Timer(_fileListTimeoutDuration, () {
       if (isLoadingFiles) {
-        print('File list loading timeout');
+        debugPrint('File list loading timeout');
         _log('warning', 'File list loading timeout', details: 'Path: $currentPath, PathType: $effectivePathType');
         isLoadingFiles = false;
         fileListProgress = 0.0;
@@ -1199,7 +1199,7 @@ class BleProvider extends ChangeNotifier {
     });
     
     // Use binary command with pathType (no need to escape quotes for binary protocol)
-    print('refreshFileList: currentPath="$currentPath", pathType=$effectivePathType');
+    debugPrint('refreshFileList: currentPath="$currentPath", pathType=$effectivePathType');
     final command = FirmwareBinaryProtocol.createGetFilesListCommand(currentPath, pathType: effectivePathType);
     await sendBinaryCommand(command);
   }
@@ -1210,8 +1210,8 @@ class BleProvider extends ChangeNotifier {
     // Immediately block repeated presses
     if (isLoadingFiles) return;
     
-    print('Navigating to directory: "$directoryName"');
-    print('Current path before navigation: "$currentPath"');
+    debugPrint('Navigating to directory: "$directoryName"');
+    debugPrint('Current path before navigation: "$currentPath"');
     
     // Update current path
     if (currentPath.endsWith('/')) {
@@ -1225,7 +1225,7 @@ class BleProvider extends ChangeNotifier {
       currentPath = '/$currentPath';
     }
     
-    print('New current path: "$currentPath"');
+    debugPrint('New current path: "$currentPath"');
     
     // Check cache before loading
     if (_fileCache.containsKey(currentPath)) {
@@ -1246,7 +1246,7 @@ class BleProvider extends ChangeNotifier {
     // Set timeout for file list loading
     _fileListTimeout = Timer(_fileListTimeoutDuration, () {
       if (isLoadingFiles) {
-        print('File list loading timeout in navigateToDirectory');
+        debugPrint('File list loading timeout in navigateToDirectory');
         _log('warning', 'File list loading timeout', details: 'Path: $currentPath');
         isLoadingFiles = false;
         fileListProgress = 0.0;
@@ -1297,7 +1297,7 @@ class BleProvider extends ChangeNotifier {
     // Set timeout for file list loading
     _fileListTimeout = Timer(_fileListTimeoutDuration, () {
       if (isLoadingFiles) {
-        print('File list loading timeout in navigateUp');
+        debugPrint('File list loading timeout in navigateUp');
         _log('warning', 'File list loading timeout', details: 'Path: $currentPath');
         isLoadingFiles = false;
         fileListProgress = 0.0;
@@ -1503,6 +1503,7 @@ class BleProvider extends ChangeNotifier {
   Future<String?> downloadFile(
     String filePath, {
     Function(double progress)? onProgress,
+    int? pathType,
   }) async {
     if (!isConnected) {
       throw Exception('Device not connected');
@@ -1512,7 +1513,7 @@ class BleProvider extends ChangeNotifier {
     
     // Using readFileContent, which already uses binary protocol
     try {
-      final content = await readFileContent(filePath, pathType: currentPathType);
+      final content = await readFileContent(filePath, pathType: pathType ?? currentPathType);
       
       // Call progress callback if available
       onProgress?.call(1.0);
@@ -1596,7 +1597,7 @@ class BleProvider extends ChangeNotifier {
     }
     
     if (staleChunkIds.isNotEmpty) {
-      print('Cleaning up ${staleChunkIds.length} stale chunk buffers: $staleChunkIds');
+      debugPrint('Cleaning up ${staleChunkIds.length} stale chunk buffers: $staleChunkIds');
       for (var chunkId in staleChunkIds) {
         _chunkData.remove(chunkId);
         _expectedChunks.remove(chunkId);
@@ -1608,8 +1609,6 @@ class BleProvider extends ChangeNotifier {
   }
   
   // Callback functions for chunks (will be set temporarily)
-  Function(int sessionId, String data)? _onChunkComplete;
-  Function(int sessionId, double progress)? _onChunkProgress;
   
   // Chunked response handling for firmware protocol
   final Map<int, Map<int, Uint8List>> _chunkData = {}; // chunkId -> chunkNumber -> data (allows overwriting duplicates)
@@ -1621,11 +1620,10 @@ class BleProvider extends ChangeNotifier {
   static const Duration _chunkStaleTimeout = Duration(seconds: 2); // Timeout if chunks stop arriving
   
   // Callback for JSON responses
-  Function(dynamic jsonData)? _onJsonReceived;
 
   /// Convert text command to firmware binary protocol
   Uint8List _convertCommandToFirmwareProtocol(String command) {
-    print('Converting command to enhanced protocol: "$command"');
+    debugPrint('Converting command to enhanced protocol: "$command"');
     
     // Parse command and convert to appropriate firmware protocol
     if (command == 'getState') {
@@ -1657,7 +1655,7 @@ class BleProvider extends ChangeNotifier {
       }
       
       if (path.isEmpty || path == '/') path = ''; // Don't send '/' prefix
-      print('Creating getFilesList command for path: "$path" with pathType: $currentPathType');
+      debugPrint('Creating getFilesList command for path: "$path" with pathType: $currentPathType');
       // Use currentPathType instead of hardcoded 0 - ensures all storage types work correctly
       return FirmwareBinaryProtocol.createGetFilesListCommand(path, pathType: currentPathType);
     } else if (command.startsWith('sd.read')) {
@@ -1704,7 +1702,7 @@ class BleProvider extends ChangeNotifier {
     }
     
     // Default: send as getState command
-    print('Unknown command, defaulting to getState');
+    debugPrint('Unknown command, defaulting to getState');
     return FirmwareBinaryProtocol.createGetStateCommand();
   }
 
@@ -1725,7 +1723,7 @@ class BleProvider extends ChangeNotifier {
     // CRITICAL: Always check totalChunks > 1, not just isChunked flag
     // This ensures chunked messages are never processed as single messages
     if (totalChunks > 1) {
-      print('Processing as chunked: chunkId=$chunkId, chunkNumber=$chunkNumber, totalChunks=$totalChunks, isLastChunk=$isLastChunk');
+      debugPrint('Processing as chunked: chunkId=$chunkId, chunkNumber=$chunkNumber, totalChunks=$totalChunks, isLastChunk=$isLastChunk');
       _handleChunkedResponse(chunkId, chunkNumber, totalChunks, isLastChunk, isBinary, payloadBytes, payloadString);
     } else {
       // Single packet - handle directly
@@ -1773,7 +1771,7 @@ class BleProvider extends ChangeNotifier {
         // If a non-system single packet arrives while a chunked transfer is active,
         // ignore it to avoid mixing protocols and corrupting the chunked assembly.
         if (_chunkData.isNotEmpty && !isFileListMessage) {
-          print(
+          debugPrint(
               'INFO: Ignoring single packet while chunk buffers are active (${_chunkData.keys.toList()})');
           return;
         }
@@ -1789,8 +1787,6 @@ class BleProvider extends ChangeNotifier {
   
   /// Handle chunked responses from firmware protocol
   void _handleChunkedResponse(int chunkId, int chunkNumber, int totalChunks, bool isLastChunk, bool isBinary, Uint8List? payloadBytes, String payloadString) {
-    int payloadLength = isBinary ? (payloadBytes?.length ?? 0) : payloadString.length;
-    
     // Clean up stale chunk buffers periodically
     _cleanupStaleChunkBuffers();
     
@@ -1802,7 +1798,7 @@ class BleProvider extends ChangeNotifier {
       _receivedChunks[chunkId] = <int>{};
       _chunkStartTimes[chunkId] = now;
       _chunkLastReceived[chunkId] = now;
-      print('Initialized chunk buffer for chunkId $chunkId, expecting $totalChunks chunks');
+      debugPrint('Initialized chunk buffer for chunkId $chunkId, expecting $totalChunks chunks');
     } else {
       // Update last received time
       _chunkLastReceived[chunkId] = now;
@@ -1812,7 +1808,7 @@ class BleProvider extends ChangeNotifier {
     // Some BLE stacks can deliver notifications out-of-order under load.
     if (chunkNumber > 1 && !_receivedChunks[chunkId]!.contains(1)) {
       final bufferAge = now.difference(_chunkStartTimes[chunkId]!);
-      print('INFO: Chunk $chunkNumber/$totalChunks arrived for chunkId $chunkId before chunk 1 (age: ${bufferAge.inMilliseconds}ms)');
+      debugPrint('INFO: Chunk $chunkNumber/$totalChunks arrived for chunkId $chunkId before chunk 1 (age: ${bufferAge.inMilliseconds}ms)');
     }
     
     // Handle duplicate chunks: overwrite data (safe since data is identical)
@@ -1820,7 +1816,7 @@ class BleProvider extends ChangeNotifier {
     bool isDuplicate = _receivedChunks[chunkId]!.contains(chunkNumber);
     
     if (isDuplicate) {
-      print('INFO: Duplicate chunk $chunkNumber/$totalChunks for chunkId $chunkId, overwriting (BLE retransmission)');
+      debugPrint('INFO: Duplicate chunk $chunkNumber/$totalChunks for chunkId $chunkId, overwriting (BLE retransmission)');
     } else {
       // Mark chunk as received only if it's new
       _receivedChunks[chunkId]!.add(chunkNumber);
@@ -1858,7 +1854,7 @@ class BleProvider extends ChangeNotifier {
         if (_chunkData[chunkId]!.containsKey(i)) {
           completeBuilder.add(_chunkData[chunkId]![i]!);
         } else {
-          print('ERROR: Missing chunk $i/$totalChunks for chunkId $chunkId');
+          debugPrint('ERROR: Missing chunk $i/$totalChunks for chunkId $chunkId');
           return; // Don't process incomplete data
         }
       }
@@ -1892,7 +1888,7 @@ class BleProvider extends ChangeNotifier {
   
   /// Handle single (non-chunked) responses
   void _handleSingleResponse(String payload) {
-    print('Handling single response: ${payload.substring(0, payload.length > 100 ? 100 : payload.length)}${payload.length > 100 ? '...' : ''}');
+    debugPrint('Handling single response: ${payload.substring(0, payload.length > 100 ? 100 : payload.length)}${payload.length > 100 ? '...' : ''}');
     
     // CRITICAL: Check if this might be part of a chunked message first
     // If we have active chunk buffers, check if this is a system message
@@ -1914,10 +1910,10 @@ class BleProvider extends ChangeNotifier {
       }
       
       if (!isSystemNotification) {
-        print('WARNING: Received single response while chunk buffers are active, ignoring to avoid processing incomplete data');
+        debugPrint('WARNING: Received single response while chunk buffers are active, ignoring to avoid processing incomplete data');
         return;
       } else {
-        print('INFO: Processing system notification even with active chunk buffers');
+        debugPrint('INFO: Processing system notification even with active chunk buffers');
       }
     }
     
@@ -1925,7 +1921,7 @@ class BleProvider extends ChangeNotifier {
     if (payload.isNotEmpty) {
       final firstByte = payload.codeUnitAt(0);
       if (firstByte >= 0x80) {
-        print('Detected binary message: 0x${firstByte.toRadixString(16)}');
+        debugPrint('Detected binary message: 0x${firstByte.toRadixString(16)}');
         _handleBinaryMessage(Uint8List.fromList(payload.codeUnits));
         return;
       }
@@ -1968,22 +1964,22 @@ class BleProvider extends ChangeNotifier {
               }
             }
           } catch (e2) {
-            print('Manual parsing failed: $e2');
+            debugPrint('Manual parsing failed: $e2');
           }
         }
       }
       // Fallback to plain text handling
-      print('Plain text response: $payload');
+      debugPrint('Plain text response: $payload');
       _log('info', 'Plain text response received', details: payload);
     }
   }
   
   /// Handle complete responses (both chunked and single)
   void _handleCompleteResponse(dynamic data) {
-    print('_handleCompleteResponse called with data type: ${data.runtimeType}');
+    debugPrint('_handleCompleteResponse called with data type: ${data.runtimeType}');
     if (data is Map) {
       String type = data['type'] ?? 'unknown';
-      print('Processing response type: $type');
+      debugPrint('Processing response type: $type');
       
       switch (type) {
         case 'state':
@@ -2203,12 +2199,12 @@ class BleProvider extends ChangeNotifier {
           // Generic command result - no special handling needed
           break;
         default:
-          print('Unknown response type: $type');
+          debugPrint('Unknown response type: $type');
           _log('warning', 'Unknown response type', details: 'Type: $type, Data: $data');
       }
     } else {
       // Handle plain text responses
-      print('Plain text response: $data');
+      debugPrint('Plain text response: $data');
       _log('info', 'Plain text response received', details: data.toString());
     }
   }
@@ -2216,7 +2212,7 @@ class BleProvider extends ChangeNotifier {
 
   /// Handle scan result
   void _handleScanResult(dynamic data) {
-    print('Scan result: $data');
+    debugPrint('Scan result: $data');
     _log('info', 'Scan result received', details: data.toString());
     // Update scan results in UI
     notifyListeners();
@@ -2224,7 +2220,7 @@ class BleProvider extends ChangeNotifier {
 
   /// Handle files list response
   void _handleFilesListResponse(dynamic data) {
-    print('Files list response: $data');
+    debugPrint('Files list response: $data');
     _log('info', 'Files list received', details: data.toString());
     
     if (data is List) {
@@ -2240,14 +2236,14 @@ class BleProvider extends ChangeNotifier {
 
   /// Handle file data response
   void _handleFileDataResponse(dynamic data) {
-    print('File data response: $data');
+    debugPrint('File data response: $data');
     _log('info', 'File data received', details: data.toString());
     
     // Handle file content response
     if (data is Map<String, dynamic>) {
       if (data.containsKey('content')) {
         String fileContent = data['content'];
-        print('File content received via file_data, length: ${fileContent.length}');
+        debugPrint('File content received via file_data, length: ${fileContent.length}');
         
         // Store the file content for the current file reading operation
         _currentFileContent = fileContent;
@@ -2265,7 +2261,7 @@ class BleProvider extends ChangeNotifier {
 
   /// Handle error response
   void _handleErrorResponse(dynamic data) {
-    print('Error response: $data');
+    debugPrint('Error response: $data');
     _log('error', 'Error response received', details: data.toString());
     
     // Extract error message
@@ -2292,7 +2288,7 @@ class BleProvider extends ChangeNotifier {
 
   /// Handle notification response
   void _handleNotification(dynamic data) {
-    print('Notification response: $data');
+    debugPrint('Notification response: $data');
     _log('info', 'Notification received', details: data.toString());
     // Update UI or state on the basis of notification
     notifyListeners();
@@ -2300,13 +2296,13 @@ class BleProvider extends ChangeNotifier {
 
   /// Handle signal detected response
   void _handleSignalDetectedResponse(dynamic data) {
-    print('Signal detected: $data');
+    debugPrint('Signal detected: $data');
     _log('info', 'Signal detected', details: data.toString());
     
     // Parse the signal data and add to detected signals list
     if (data is Map<String, dynamic> && data.containsKey('data')) {
       Map<String, dynamic> signalData = data['data'];
-      print('SignalDetected: Parsing signal data: $signalData');
+      debugPrint('SignalDetected: Parsing signal data: $signalData');
       
       // Get module number
       int module = int.tryParse(signalData['module']?.toString() ?? '0') ?? 0;
@@ -2337,7 +2333,7 @@ class BleProvider extends ChangeNotifier {
       // Note: Frequency search state will be updated by ModeSwitch message
       // when the module transitions back to Idle after detecting signal
       // But add a fallback in case ModeSwitch doesn't arrive
-      print('Signal detected for module $module - waiting for ModeSwitch to update state');
+      debugPrint('Signal detected for module $module - waiting for ModeSwitch to update state');
       
       // Fallback: if ModeSwitch doesn't arrive within 2 seconds, stop search manually
       if (!signal.isBackgroundScanner && isFrequencySearching[module] == true) {
@@ -2345,13 +2341,13 @@ class BleProvider extends ChangeNotifier {
           // Only stop if ModeSwitch hasn't already stopped the search
           if (isFrequencySearching[module] == true) {
             isFrequencySearching[module] = false;
-            print('Module $module frequency search stopped (fallback after signal detection)');
+            debugPrint('Module $module frequency search stopped (fallback after signal detection)');
             _log('info', 'Frequency search stopped (fallback)', details: 'Module: $module');
             
             // Also update module state in cc1101Modules if it exists
             if (cc1101Modules != null && module < cc1101Modules!.length) {
               cc1101Modules![module]['mode'] = 'Idle';
-              print('Updated module $module mode in cc1101Modules to Idle (fallback)');
+              debugPrint('Updated module $module mode in cc1101Modules to Idle (fallback)');
             } else if (cc1101Modules == null) {
               // Initialize if needed
               cc1101Modules = [];
@@ -2363,7 +2359,7 @@ class BleProvider extends ChangeNotifier {
               }
               cc1101Modules![module]['mode'] = 'Idle';
               cc1101Modules![module]['id'] = module;
-              print('Created module $module in cc1101Modules with mode Idle (fallback)');
+              debugPrint('Created module $module in cc1101Modules with mode Idle (fallback)');
             }
             
             notifyListeners();
@@ -2371,7 +2367,7 @@ class BleProvider extends ChangeNotifier {
         });
       }
       
-      print('SignalDetected: Created signal: $signal');
+      debugPrint('SignalDetected: Created signal: $signal');
       
       // Only add to detected signals list if it's NOT a background scanner
       // Background scanner signals should only appear on scanner screen
@@ -2386,9 +2382,9 @@ class BleProvider extends ChangeNotifier {
       // Sort by timestamp (newest first)
       detectedSignals.sort((a, b) => b.timestamp.compareTo(a.timestamp));
       
-      print('Added signal to list. Total signals: ${detectedSignals.length}');
+      debugPrint('Added signal to list. Total signals: ${detectedSignals.length}');
       } else {
-        print('Background scanner signal - not adding to main list');
+        debugPrint('Background scanner signal - not adding to main list');
       }
     }
     
@@ -2397,7 +2393,7 @@ class BleProvider extends ChangeNotifier {
 
   /// Handle signal recorded response
   void _handleSignalRecordedResponse(dynamic data) {
-    print('Signal recorded: $data');
+    debugPrint('Signal recorded: $data');
     _log('info', 'Signal recorded', details: data.toString());
     
     // Add the new file to recorded files list
@@ -2428,9 +2424,9 @@ class BleProvider extends ChangeNotifier {
       }
       
       _notify('success', 'Signal recorded: $filename');
-      print('Added new recorded file: $filename');
+      debugPrint('Added new recorded file: $filename');
     } else {
-      print('Could not extract filename from SignalRecorded data: $data');
+      debugPrint('Could not extract filename from SignalRecorded data: $data');
     }
     
     notifyListeners();
@@ -2444,7 +2440,7 @@ class BleProvider extends ChangeNotifier {
 
   /// Handle signal record error response
   void _handleSignalRecordErrorResponse(dynamic data) {
-    print('Signal record error: $data');
+    debugPrint('Signal record error: $data');
     _log('error', 'Signal record error', details: data.toString());
     _notify('error', 'Record error');
     notifyListeners();
@@ -2452,7 +2448,7 @@ class BleProvider extends ChangeNotifier {
 
   /// Handle signal sent response
   void _handleSignalSentResponse(dynamic data) {
-    print('Signal sent: $data');
+    debugPrint('Signal sent: $data');
     _log('info', 'Signal sent', details: data.toString());
     _completeTxBurst(); // let a hold/repeat loop know this burst finished
     if (!_suppressTxNotify) _notify('success', 'Signal transmitted');
@@ -2487,7 +2483,7 @@ class BleProvider extends ChangeNotifier {
       return;
     }
 
-    print('Signal sending error: $data');
+    debugPrint('Signal sending error: $data');
     statusMessage = errorMessage;
     _log('error', 'Signal sending error', details: errorMessage);
     _lastBurstFailed = true;
@@ -2520,16 +2516,9 @@ class BleProvider extends ChangeNotifier {
     }
   }
 
-  /// Handle mode switch response
-  void _handleModeSwitchResponse(dynamic data) {
-    print('Mode switch: $data');
-    _log('info', 'Mode switch', details: data.toString());
-    notifyListeners();
-  }
-
   /// Handle file system response
   void _handleFileSystemResponse(dynamic data) {
-    print('File system response: $data');
+    debugPrint('File system response: $data');
     _log('info', 'File system response', details: data.toString());
     
     // Handle file system operations
@@ -2537,14 +2526,14 @@ class BleProvider extends ChangeNotifier {
       // Handle DirectoryTree response FIRST (top-level type check)
       // Structure from BinaryMessageParser: {type: 'DirectoryTree', data: {pathType: 0, paths: [...], streaming: bool, totalDirs: int}}
       if (data.containsKey('type') && data['type'] == 'DirectoryTree') {
-        print('DirectoryTree response detected (top-level): $data');
+        debugPrint('DirectoryTree response detected (top-level): $data');
         
         if (data.containsKey('data') && data['data'] is Map<String, dynamic>) {
           Map<String, dynamic> directoryTreeData = data['data'];
           
           // Check for errors first
           if (directoryTreeData.containsKey('error')) {
-            print('Directory tree error: ${directoryTreeData['error']}');
+            debugPrint('Directory tree error: ${directoryTreeData['error']}');
             _isStreamingDirectoryTree = false;
             _streamingDirectoryTreeBuffer.clear();
             _streamingTotalDirs = 0;
@@ -2568,7 +2557,7 @@ class BleProvider extends ChangeNotifier {
               // 0xFFFF (65535) means total is unknown
               _streamingTotalDirs = (totalDirs == 65535) ? 0 : totalDirs;
               _isStreamingDirectoryTree = true;
-              print('Directory tree streaming started, totalDirs: $_streamingTotalDirs');
+              debugPrint('Directory tree streaming started, totalDirs: $_streamingTotalDirs');
             }
             
             // Add paths from this message
@@ -2578,7 +2567,7 @@ class BleProvider extends ChangeNotifier {
               }
             }
             
-            print('Directory tree streaming: ${_streamingDirectoryTreeBuffer.length} paths received${_streamingTotalDirs > 0 ? ' / $_streamingTotalDirs' : ''}');
+            debugPrint('Directory tree streaming: ${_streamingDirectoryTreeBuffer.length} paths received${_streamingTotalDirs > 0 ? ' / $_streamingTotalDirs' : ''}');
           } else {
             // Final or single message
             if (_isStreamingDirectoryTree) {
@@ -2602,26 +2591,26 @@ class BleProvider extends ChangeNotifier {
               _streamingTotalDirs = 0;
               _isStreamingDirectoryTree = false;
               
-              print('Directory tree stream complete: ${directoryTreeResponse['data']['paths'].length} paths total');
+              debugPrint('Directory tree stream complete: ${directoryTreeResponse['data']['paths'].length} paths total');
               
               if (_pendingDirectoryTreeCompleter != null && !_pendingDirectoryTreeCompleter!.isCompleted) {
                 _pendingDirectoryTreeCompleter!.complete(directoryTreeResponse);
-                print('Directory tree completer completed successfully (streaming)');
+                debugPrint('Directory tree completer completed successfully (streaming)');
               }
             } else {
               // Single message (non-streaming)
-              print('Directory tree single message: ${paths.length} paths');
+              debugPrint('Directory tree single message: ${paths.length} paths');
               
               if (_pendingDirectoryTreeCompleter != null && !_pendingDirectoryTreeCompleter!.isCompleted) {
                 _pendingDirectoryTreeCompleter!.complete(data);
-                print('Directory tree completer completed successfully (single message)');
+                debugPrint('Directory tree completer completed successfully (single message)');
               } else {
-                print('Warning: Directory tree completer is null or already completed');
+                debugPrint('Warning: Directory tree completer is null or already completed');
               }
             }
           }
         } else {
-          print('Warning: DirectoryTree response missing data field: $data');
+          debugPrint('Warning: DirectoryTree response missing data field: $data');
         }
         return; // Don't process further
       }
@@ -2633,7 +2622,7 @@ class BleProvider extends ChangeNotifier {
         if (responseData.containsKey('action') && responseData['action'] == 'list') {
           // Check for errors first
           if (responseData.containsKey('error')) {
-            print('File list error: ${responseData['error']}');
+            debugPrint('File list error: ${responseData['error']}');
             _log('error', 'File list error', details: responseData['error'].toString());
             isLoadingFiles = false;
             fileListProgress = 0.0;
@@ -2659,7 +2648,7 @@ class BleProvider extends ChangeNotifier {
                 try {
                   parsedFiles.add(FileItem.fromJson(file));
                 } catch (e) {
-                  print('Error parsing file item: $e');
+                  debugPrint('Error parsing file item: $e');
                 }
               }
             }
@@ -2734,7 +2723,7 @@ class BleProvider extends ChangeNotifier {
             }
           } else {
             // Invalid response format
-            print('Invalid file list response format');
+            debugPrint('Invalid file list response format');
             _log('warning', 'Invalid file list response', details: 'Missing or invalid files array');
             isLoadingFiles = false;
             fileListProgress = 0.0;
@@ -2750,7 +2739,7 @@ class BleProvider extends ChangeNotifier {
       
       // Handle file load response (direct response, not nested in 'data')
       if (data.containsKey('action') && data['action'] == 'load') {
-        print('File load response received (direct)');
+        debugPrint('File load response received (direct)');
         _handleFileLoadResponse(data);
       }
       
@@ -2758,13 +2747,13 @@ class BleProvider extends ChangeNotifier {
       if (data.containsKey('data') && data['data'] is Map<String, dynamic>) {
         Map<String, dynamic> responseData = data['data'];
         if (responseData.containsKey('action') && responseData['action'] == 'load') {
-          print('File load response received (nested in data)');
+          debugPrint('File load response received (nested in data)');
           _handleFileLoadResponse(responseData);
         }
         
         // Handle rename response
         if (responseData.containsKey('action') && responseData['action'] == 'rename') {
-          print('Rename response received: $responseData');
+          debugPrint('Rename response received: $responseData');
           if (_pendingRenameCompleter != null && !_pendingRenameCompleter!.isCompleted) {
             _pendingRenameCompleter!.complete(responseData);
           }
@@ -2772,7 +2761,7 @@ class BleProvider extends ChangeNotifier {
         
         // Handle delete response
         if (responseData.containsKey('action') && responseData['action'] == 'delete') {
-          print('Delete response received: $responseData');
+          debugPrint('Delete response received: $responseData');
           if (_pendingDeleteCompleter != null && !_pendingDeleteCompleter!.isCompleted) {
             _pendingDeleteCompleter!.complete(responseData);
           }
@@ -2780,7 +2769,7 @@ class BleProvider extends ChangeNotifier {
         
         // Handle create-directory response
         if (responseData.containsKey('action') && responseData['action'] == 'create-directory') {
-          print('Create directory response received: $responseData');
+          debugPrint('Create directory response received: $responseData');
           if (_pendingMkdirCompleter != null && !_pendingMkdirCompleter!.isCompleted) {
             _pendingMkdirCompleter!.complete(responseData);
           }
@@ -2788,13 +2777,13 @@ class BleProvider extends ChangeNotifier {
         
         // Handle upload response
         if (responseData.containsKey('action') && responseData['action'] == 'upload') {
-          print('Upload response received: $responseData');
+          debugPrint('Upload response received: $responseData');
           _handleFileUploadResponse(responseData);
         }
         
         // Handle format-sd response
         if (responseData.containsKey('action') && responseData['action'] == 'format-sd') {
-          print('Format SD response received: $responseData');
+          debugPrint('Format SD response received: $responseData');
           
           // Check if this is a progress update (errorCode 0xFF) or final result
           if (responseData['isProgress'] == true) {
@@ -2818,7 +2807,7 @@ class BleProvider extends ChangeNotifier {
 
         // Handle copy response
         if (responseData.containsKey('action') && responseData['action'] == 'copy') {
-          print('Copy response received: $responseData');
+          debugPrint('Copy response received: $responseData');
           if (_pendingCopyCompleter != null && !_pendingCopyCompleter!.isCompleted) {
             _pendingCopyCompleter!.complete(responseData);
           }
@@ -2826,7 +2815,7 @@ class BleProvider extends ChangeNotifier {
         
         // Handle move response
         if (responseData.containsKey('action') && responseData['action'] == 'move') {
-          print('Move response received: $responseData');
+          debugPrint('Move response received: $responseData');
           if (_pendingMoveCompleter != null && !_pendingMoveCompleter!.isCompleted) {
             _pendingMoveCompleter!.complete(responseData);
           }
@@ -2835,7 +2824,7 @@ class BleProvider extends ChangeNotifier {
       
       // Handle copy response (direct, not nested)
       if (data.containsKey('action') && data['action'] == 'copy') {
-        print('Copy response received (direct): $data');
+        debugPrint('Copy response received (direct): $data');
         if (_pendingCopyCompleter != null && !_pendingCopyCompleter!.isCompleted) {
           _pendingCopyCompleter!.complete(data);
         }
@@ -2843,7 +2832,7 @@ class BleProvider extends ChangeNotifier {
       
       // Handle move response (direct, not nested)
       if (data.containsKey('action') && data['action'] == 'move') {
-        print('Move response received (direct): $data');
+        debugPrint('Move response received (direct): $data');
         if (_pendingMoveCompleter != null && !_pendingMoveCompleter!.isCompleted) {
           _pendingMoveCompleter!.complete(data);
         }
@@ -2851,7 +2840,7 @@ class BleProvider extends ChangeNotifier {
       
       // Handle upload response (direct, not nested)
       if (data.containsKey('action') && data['action'] == 'upload') {
-        print('Upload response received (direct): $data');
+        debugPrint('Upload response received (direct): $data');
         _handleFileUploadResponse(data);
       }
     }
@@ -2861,27 +2850,27 @@ class BleProvider extends ChangeNotifier {
 
   /// Handle file load response
   void _handleFileLoadResponse(Map<String, dynamic> data) {
-    print('Handling file load response: $data');
+    debugPrint('Handling file load response: $data');
     
     if (data.containsKey('success') && data['success'] == true) {
       if (data.containsKey('content')) {
         String fileContent = data['content'];
-        print('File content received, length: ${fileContent.length}');
-        print('File content preview: ${fileContent.substring(0, fileContent.length > 100 ? 100 : fileContent.length)}...');
+        debugPrint('File content received, length: ${fileContent.length}');
+        debugPrint('File content preview: ${fileContent.substring(0, fileContent.length > 100 ? 100 : fileContent.length)}...');
         
         // Store the file content for the current file reading operation
         _currentFileContent = fileContent;
         
         // If we have a pending file reading operation, complete it
         if (_pendingFileReadCompleter != null && !_pendingFileReadCompleter!.isCompleted) {
-          print('Completing pending file read completer with content length: ${fileContent.length}');
+          debugPrint('Completing pending file read completer with content length: ${fileContent.length}');
           _pendingFileReadCompleter!.complete(fileContent);
           _pendingFileReadCompleter = null;
         } else {
-          print('No pending file read completer found');
+          debugPrint('No pending file read completer found');
         }
       } else {
-        print('File load response missing content field');
+        debugPrint('File load response missing content field');
         if (_pendingFileReadCompleter != null && !_pendingFileReadCompleter!.isCompleted) {
           _pendingFileReadCompleter!.completeError('File content missing from response');
           _pendingFileReadCompleter = null;
@@ -2889,7 +2878,7 @@ class BleProvider extends ChangeNotifier {
       }
     } else {
       String error = data['error'] ?? 'Unknown error loading file';
-      print('File load failed: $error');
+      debugPrint('File load failed: $error');
       if (_pendingFileReadCompleter != null && !_pendingFileReadCompleter!.isCompleted) {
         _pendingFileReadCompleter!.completeError(error);
         _pendingFileReadCompleter = null;
@@ -2899,7 +2888,7 @@ class BleProvider extends ChangeNotifier {
 
   /// Handle file upload response
   void _handleFileUploadResponse(dynamic data) {
-    print('File upload response: $data');
+    debugPrint('File upload response: $data');
     _log('info', 'File upload response', details: data.toString());
     
     // Check if we have a pending upload completer
@@ -3518,7 +3507,7 @@ class BleProvider extends ChangeNotifier {
           txCharacteristic!.properties.writeWithoutResponse;
       await txCharacteristic!.write(command, withoutResponse: useNoResp);
     } catch (e) {
-      print('Error sending binary command: $e');
+      debugPrint('Error sending binary command: $e');
       throw Exception('Failed to send command: $e');
     }
   }
@@ -3587,11 +3576,13 @@ class BleProvider extends ChangeNotifier {
     required double frequency,
     required String data,
     int pulseDuration = 100,
+    String? preset,
   }) async {
     final command = FirmwareBinaryProtocol.createTransmitBinaryCommand(
       frequency,
       pulseDuration,
       data,
+      preset: preset,
     );
     
     await sendBinaryCommand(command);
@@ -4418,7 +4409,7 @@ class BleProvider extends ChangeNotifier {
     _batteryVoltage = data['voltage_mv'] ?? 0;
     _batteryPercent = data['percentage'] ?? 0;
     _batteryCharging = data['charging'] ?? false;
-    _log('info', 'Battery: ${_batteryVoltage}mV ${_batteryPercent}% charging=$_batteryCharging');
+    _log('info', 'Battery: ${_batteryVoltage}mV $_batteryPercent% charging=$_batteryCharging');
     notifyListeners();
   }
 
@@ -4576,33 +4567,33 @@ class BleProvider extends ChangeNotifier {
   }
 
   void _handleModeSwitch(Map<String, dynamic> modeData) {
-    print('_handleModeSwitch called with data: $modeData');
+    debugPrint('_handleModeSwitch called with data: $modeData');
     int module = int.tryParse(modeData['module']?.toString() ?? '0') ?? 0;
     String mode = modeData['mode'] ?? 'Unknown';
     String previousMode = modeData['previousMode'] ?? 'Unknown';
     
-    print('Mode switch: module=$module, mode=$mode, previous=$previousMode');
-    print('Current cc1101Modules state before update: ${cc1101Modules?.map((m) => 'Module ${m['id']}: ${m['mode']}').join(', ')}');
+    debugPrint('Mode switch: module=$module, mode=$mode, previous=$previousMode');
+    debugPrint('Current cc1101Modules state before update: ${cc1101Modules?.map((m) => 'Module ${m['id']}: ${m['mode']}').join(', ')}');
     
     if (mode == 'Idle' && module == _txIdleModule) _completeTxIdle();
 
     // Update recording state
     if (mode == 'RecordSignal') {
       isRecording[module] = true;
-      print('Module $module started recording');
+      debugPrint('Module $module started recording');
     } else if (mode == 'Idle') {
       isRecording[module] = false;
-      print('Module $module stopped recording');
+      debugPrint('Module $module stopped recording');
     }
     
     // Update jamming state
     if (mode == 'Jamming') {
       isJamming[module] = true;
-      print('Module $module started jamming');
+      debugPrint('Module $module started jamming');
     } else if (mode == 'Idle') {
       isJamming[module] = false;
       if (previousMode == 'Jamming') {
-        print('Module $module stopped jamming');
+        debugPrint('Module $module stopped jamming');
       }
     }
     
@@ -4610,28 +4601,28 @@ class BleProvider extends ChangeNotifier {
     if (mode == 'DetectSignal') {
       // Always set frequency search flag on transition to DetectSignal
       isFrequencySearching[module] = true;
-      print('Module $module frequency search started (ModeSwitch to DetectSignal)');
+      debugPrint('Module $module frequency search started (ModeSwitch to DetectSignal)');
       _log('info', 'Frequency search started', details: 'Module: $module');
     } else if (mode == 'Idle' && previousMode == 'DetectSignal') {
       // Simplified logic: on transition from DetectSignal to Idle, reset flag immediately
       // Controller automatically transitions to Idle after signal detection
       if (isFrequencySearching[module] == true) {
         isFrequencySearching[module] = false;
-        print('Module $module frequency search stopped (ModeSwitch from DetectSignal to Idle)');
+        debugPrint('Module $module frequency search stopped (ModeSwitch from DetectSignal to Idle)');
         _log('info', 'Frequency search stopped', details: 'Module: $module');
       }
     } else if (mode == 'Idle') {
       // On transition to Idle from another mode, also reset if flag was set
       if (isFrequencySearching[module] == true) {
         isFrequencySearching[module] = false;
-        print('Module $module frequency search stopped (ModeSwitch to Idle)');
+        debugPrint('Module $module frequency search stopped (ModeSwitch to Idle)');
       }
     }
     
     // Update module state in cc1101Modules for UI display
     if (cc1101Modules != null && module < cc1101Modules!.length) {
       cc1101Modules![module]['mode'] = mode;
-      print('Updated module $module mode in cc1101Modules to: $mode');
+      debugPrint('Updated module $module mode in cc1101Modules to: $mode');
     } else {
       // If cc1101Modules is not initialized, create basic structure
       cc1101Modules ??= [];
@@ -4644,7 +4635,7 @@ class BleProvider extends ChangeNotifier {
       }
       cc1101Modules![module]['mode'] = mode;
       cc1101Modules![module]['id'] = module;
-      print('Created/updated module $module in cc1101Modules with mode: $mode');
+      debugPrint('Created/updated module $module in cc1101Modules with mode: $mode');
     }
     
     // Notify UI of changes
@@ -4679,31 +4670,31 @@ class BleProvider extends ChangeNotifier {
         int moduleId = module['id'] ?? 0;
         String mode = module['mode'] ?? 'Unknown';
         
-        print('Module $moduleId: mode=$mode');
+        debugPrint('Module $moduleId: mode=$mode');
         
         // Update recording state
         if (mode == 'RecordSignal') {
           isRecording[moduleId] = true;
-          print('Module $moduleId is recording');
+          debugPrint('Module $moduleId is recording');
         } else {
           isRecording[moduleId] = false;
-          print('Module $moduleId is not recording');
+          debugPrint('Module $moduleId is not recording');
         }
         
         // Update jamming state
         if (mode == 'Jamming') {
           isJamming[moduleId] = true;
-          print('Module $moduleId is jamming');
+          debugPrint('Module $moduleId is jamming');
         } else {
           isJamming[moduleId] = false;
-          print('Module $moduleId is not jamming');
+          debugPrint('Module $moduleId is not jamming');
         }
       }
       
-      print('Final recording state: $isRecording');
+      debugPrint('Final recording state: $isRecording');
     }
     
-    print('Calling notifyListeners()');
+    debugPrint('Calling notifyListeners()');
     notifyListeners();
   }
 
@@ -5119,13 +5110,13 @@ class BleProvider extends ChangeNotifier {
     _streamingTotalDirs = 0;
     
     _pendingDirectoryTreeCompleter = Completer<Map<String, dynamic>>();
-    print('Created directory tree completer for pathType: $pathType');
+    debugPrint('Created directory tree completer for pathType: $pathType');
     
     // Send directory tree request command
     final command = FirmwareBinaryProtocol.createGetDirectoryTreeCommand(pathType: pathType);
-    print('Sending getDirectoryTree command (pathType: $pathType, command length: ${command.length})');
+    debugPrint('Sending getDirectoryTree command (pathType: $pathType, command length: ${command.length})');
     await sendBinaryCommand(command);
-    print('Command sent, waiting for response...');
+    debugPrint('Command sent, waiting for response...');
     
     // Set timeout
     Timer timeout = Timer(const Duration(seconds: 30), () {
@@ -5139,7 +5130,7 @@ class BleProvider extends ChangeNotifier {
       final response = await _pendingDirectoryTreeCompleter!.future;
       timeout.cancel();
       
-      print('Received directory tree response: $response');
+      debugPrint('Received directory tree response: $response');
       
       // Parse response
       if (response.containsKey('data') && response['data'] is Map<String, dynamic>) {
@@ -5151,7 +5142,7 @@ class BleProvider extends ChangeNotifier {
         
         if (data.containsKey('paths') && data['paths'] is List) {
           List<dynamic> paths = data['paths'];
-          print('Building tree from ${paths.length} paths');
+          debugPrint('Building tree from ${paths.length} paths');
           
           // Rebuild tree from flat paths
           List<DirectoryTreeNode> tree = _rebuildDirectoryTree(paths.cast<String>(), pathType);
@@ -5159,10 +5150,10 @@ class BleProvider extends ChangeNotifier {
           _log('info', 'Directory tree received', details: '${paths.length} directories');
           return tree;
         } else {
-          print('Response data missing paths field. Keys: ${data.keys.toList()}');
+          debugPrint('Response data missing paths field. Keys: ${data.keys.toList()}');
         }
       } else {
-        print('Response missing data field or data is not Map. Response keys: ${response.keys.toList()}');
+        debugPrint('Response missing data field or data is not Map. Response keys: ${response.keys.toList()}');
       }
       
       throw Exception('Invalid directory tree response format: $response');
@@ -5258,27 +5249,6 @@ class BleProvider extends ChangeNotifier {
     }
     
     return cc1101Modules![moduleIndex]['mode']?.toString() ?? 'Unknown';
-  }
-
-  /// Wait for device response — DEPRECATED, use Completer pattern instead\n  /// Kept only for backward compatibility; should not be used.\n  @Deprecated('Use Completer pattern like _pendingRenameCompleter instead')
-  Future<Map<String, dynamic>?> _waitForResponse() async {
-    final completer = Completer<Map<String, dynamic>?>();
-    
-    // Set timeout
-    Timer timeout = Timer(const Duration(seconds: 10), () {
-      if (!completer.isCompleted) {
-        completer.complete(null);
-      }
-    });
-    
-    try {
-      // In a real implementation, there should be a response waiting mechanism here
-      // For now, return a stub
-      await Future.delayed(const Duration(milliseconds: 100));
-      return {'type': 'success', 'success': true};
-    } finally {
-      timeout.cancel();
-    }
   }
 
   /// Save file to signals directory with chosen name

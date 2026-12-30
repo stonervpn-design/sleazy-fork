@@ -1,6 +1,5 @@
 import 'dart:async';
 import 'package:flutter/material.dart';
-import 'package:flutter/services.dart';
 import 'package:provider/provider.dart';
 import 'package:url_launcher/url_launcher.dart';
 import 'package:package_info_plus/package_info_plus.dart';
@@ -1571,7 +1570,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
                 style: ElevatedButton.styleFrom(
                   backgroundColor: Colors.orange,
                   foregroundColor: Colors.white,
-                  disabledBackgroundColor: Colors.grey.withOpacity(0.3),
+                  disabledBackgroundColor: Colors.grey.withValues(alpha: 0.3),
                 ),
               ),
             ),
@@ -1619,9 +1618,9 @@ class _SettingsScreenState extends State<SettingsScreen> {
             Container(
               padding: const EdgeInsets.all(8),
               decoration: BoxDecoration(
-                color: AppColors.warning.withOpacity(0.1),
+                color: AppColors.warning.withValues(alpha: 0.1),
                 borderRadius: BorderRadius.circular(6),
-                border: Border.all(color: AppColors.warning.withOpacity(0.3)),
+                border: Border.all(color: AppColors.warning.withValues(alpha: 0.3)),
               ),
               child: Row(
                 children: [
@@ -2246,7 +2245,9 @@ class _SettingsScreenState extends State<SettingsScreen> {
                         replayPath: settingsProvider.button1ReplayPath,
                         onPickReplayFile: () async {
                           await _pickReplaySubFile(context, settingsProvider, 1);
-                          _sendButtonConfig(context, bleProvider, settingsProvider);
+                          if (context.mounted) {
+                            _sendButtonConfig(context, bleProvider, settingsProvider);
+                          }
                         },
                         onChanged: (action) {
                           settingsProvider.setButton1Action(action);
@@ -2264,7 +2265,9 @@ class _SettingsScreenState extends State<SettingsScreen> {
                         replayPath: settingsProvider.button2ReplayPath,
                         onPickReplayFile: () async {
                           await _pickReplaySubFile(context, settingsProvider, 2);
-                          _sendButtonConfig(context, bleProvider, settingsProvider);
+                          if (context.mounted) {
+                            _sendButtonConfig(context, bleProvider, settingsProvider);
+                          }
                         },
                         onChanged: (action) {
                           settingsProvider.setButton2Action(action);
@@ -2619,6 +2622,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
             TextButton(
               onPressed: () async {
                 await bleProvider.clearDeviceCache();
+                if (!context.mounted) return;
                 Navigator.of(dialogContext).pop();
                 ScaffoldMessenger.of(context).showSnackBar(
                   SnackBar(content: Text(l10n.clearDeviceCache)),
@@ -3737,7 +3741,7 @@ class _SubGhzCloneDialogState extends State<_SubGhzCloneDialog> {
         } catch (e) {
           _failedFiles++;
           // Log but continue with other files
-          print('Failed to upload ${file.relativePath}: $e');
+          debugPrint('Failed to upload ${file.relativePath}: $e');
         }
       }
 
@@ -3867,7 +3871,7 @@ class _SubGhzCloneDialogState extends State<_SubGhzCloneDialog> {
               Container(
                 padding: const EdgeInsets.all(8),
                 decoration: BoxDecoration(
-                  color: Colors.orange.withOpacity(0.12),
+                  color: Colors.orange.withValues(alpha: 0.12),
                   borderRadius: BorderRadius.circular(6),
                 ),
                 child: Text(
@@ -4213,7 +4217,7 @@ class _SubGhzCloneDialogState extends State<_SubGhzCloneDialog> {
               Container(
                 padding: const EdgeInsets.all(8),
                 decoration: BoxDecoration(
-                  color: Colors.orange.withOpacity(0.12),
+                  color: Colors.orange.withValues(alpha: 0.12),
                   borderRadius: BorderRadius.circular(6),
                 ),
                 child: Row(
@@ -4367,7 +4371,7 @@ class _SubGhzCloneDialogState extends State<_SubGhzCloneDialog> {
             borderRadius: BorderRadius.circular(4),
             child: LinearProgressIndicator(
               value: _isDone ? 1.0 : (_progress > 0 ? _progress : null),
-              backgroundColor: Colors.grey.withOpacity(0.2),
+              backgroundColor: Colors.grey.withValues(alpha: 0.2),
               valueColor: AlwaysStoppedAnimation<Color>(
                 _hasError
                     ? AppColors.error
@@ -4413,7 +4417,7 @@ class _SubGhzCloneDialogState extends State<_SubGhzCloneDialog> {
             Container(
               padding: const EdgeInsets.all(8),
               decoration: BoxDecoration(
-                color: AppColors.error.withOpacity(0.1),
+                color: AppColors.error.withValues(alpha: 0.1),
                 borderRadius: BorderRadius.circular(6),
               ),
               child: Text(

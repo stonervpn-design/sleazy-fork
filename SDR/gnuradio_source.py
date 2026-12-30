@@ -41,7 +41,6 @@ import threading
 import queue
 import time
 import argparse
-import sys
 
 log = logging.getLogger(__name__)
 
@@ -108,7 +107,7 @@ class EvilCrowSource:
                 resp += self.ser.read(self.ser.in_waiting)
 
             if b'HACKRF' not in resp.upper():
-                print(f'[ERR] Not an EvilCrow SDR device')
+                print('[ERR] Not an EvilCrow SDR device')
                 return False
 
             self.connected = True
@@ -323,7 +322,7 @@ Parameters:
 
 def standalone_test(port: str, freq: float, duration: float):
     """Run a standalone capture test (no GNU Radio needed)."""
-    print(f'\n=== EvilCrow SDR Standalone Test ===')
+    print('\n=== EvilCrow SDR Standalone Test ===')
     print(f'Port: {port}  Freq: {freq/1e6:.2f} MHz  Duration: {duration}s\n')
 
     source = EvilCrowSource(port, frequency=freq, modulation=2)

@@ -187,7 +187,7 @@ private:
         result_.data = decodeData_;            // 56-bit command frame
         result_.data2 = pressDurationCounter_; // trailing 24-bit press-duration
         result_.dataBits = 80;
-        result_.button = (uint8_t)((dataTmp >> 48) & 0xF);
+        result_.button = (uint8_t)((dataTmp >> 44) & 0xF);  // RTS control = high nibble of byte1 (bits 44-47), matches Telis + checksum at >>40
         result_.counter = (uint32_t)((dataTmp >> 24) & 0xFFFF);
         result_.serial = (uint32_t)(dataTmp & 0xFFFFFF);
         result_.crc = (uint8_t)((dataTmp >> 40) & 0xF);

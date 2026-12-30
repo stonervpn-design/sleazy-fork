@@ -17,7 +17,7 @@ public:
     bool canEmulate() const override { return true; }
 
     const PPTimingConst& getTiming() const override {
-        static const PPTimingConst t = {800, 1600, 200, 56};
+        static const PPTimingConst t = {800, 1600, 200, 57};
         return t;
     }
 

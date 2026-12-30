@@ -225,7 +225,7 @@ private:
         result_.dataBits  = 80;
         result_.serial    = serial;
         result_.button    = button;
-        result_.counter   = (seed & 1) ? counter32 : seed;  // phase vs block counter
+        result_.counter   = (seed & 1) ? seed : counter32;  // upstream: 32-bit cnt on even seed
         result_.crc       = 0;
         result_.crcValid  = true;   // keyless obfuscation: no CRC gate
         result_.encrypted = false;

@@ -47,7 +47,7 @@
 #include "modules/sdr/SdrModule.h"
 #endif
 
-static const char* TAG = "Setup";
+[[maybe_unused]] static const char* TAG = "Setup";
 
 // Constants
 const int MAX_RETRIES = 5;
@@ -82,7 +82,7 @@ void timeSyncTask(void* pvParameters);
 void logHeapStats(const char* context) {
     size_t freeHeap = ESP.getFreeHeap();
     size_t largestBlock = heap_caps_get_largest_free_block(MALLOC_CAP_DEFAULT);
-    size_t minFreeHeap = ESP.getMinFreeHeap();
+    [[maybe_unused]] size_t minFreeHeap = ESP.getMinFreeHeap();
     
     // Calculate fragmentation percentage
     float fragmentation = 0.0f;
@@ -227,9 +227,11 @@ void taskProcessor(void* pvParameters)
                         // Binary (raw OOK bit-pattern) transmission
                         int repeat = task.repeat ? *task.repeat : 1;
                         float frequency = task.config.frequency ? *task.config.frequency : 433.92f;
+                        const std::string presetName =
+                            task.config.preset ? *task.config.preset : std::string();
                         bool ok = CC1101Worker::transmitBinary(
                             frequency, task.pulseDuration, *task.data, task.module,
-                            MODULATION_ASK_OOK, 2.380371f, repeat, 10);
+                            MODULATION_ASK_OOK, 2.380371f, repeat, 10, presetName);
                         ESP_LOGI(TAG, "Binary TX freq=%.3f pulse=%dus bits=%zu repeat=%d -> %d",
                                  frequency, task.pulseDuration, task.data->length(), repeat, ok);
                         if (ok) {
@@ -358,7 +360,6 @@ void taskProcessor(void* pvParameters)
                 } break;
                 
                 case Device::TaskType::GetState: {
-                    Device::TaskGetState& task = item->getStateTask;
                     ESP_LOGI(TAG, "Processing get state task");
                     
                     const byte numRegs = 0x2E;

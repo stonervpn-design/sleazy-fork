@@ -3,6 +3,7 @@
 #include <LittleFS.h>  // For pathType 4 (internal flash) transmit support
 #include "FlipperSubFile.h"
 #include "modules/subghz_function/StreamingSubFileParser.h"
+#include "SubGhzProtocol.h"  // Protocol encoders for non-RAW .sub transmit
 #include "StreamingPulsePayload.h"
 #include "core/ble/ClientsManager.h"
 #include "BinaryMessages.h"
@@ -15,7 +16,7 @@
 #include "ConfigManager.h"
 #include "esp_log.h"
 
-static const char* TAG = "CC1101Worker";
+[[maybe_unused]] static const char* TAG = "CC1101Worker";
 
 // Helper function to get preset byte array by preset name
 static const uint8_t* getPresetByteArray(const std::string& presetName) {
@@ -136,7 +137,9 @@ void IRAM_ATTR CC1101Worker::receiveSample(int module)
     if (duration >= minPulseUs[module]) {
         if (data.count < MAX_SAMPLES_BUFFER) {
             // Plain array write — no heap, no exceptions, ISR/cache-safe.
-            data.samples[data.count++] = duration;
+            size_t idx = data.count;
+            data.samples[idx] = duration;
+            data.count = idx + 1;
         }
     } else if (data.count > 0) {
         // Sub-threshold glitch mid-capture: fold into the current pulse and
@@ -263,7 +266,7 @@ void CC1101Worker::workerTask(void* parameter) {
             lastHeapLog = nowHeap;
             size_t freeH  = ESP.getFreeHeap();
             size_t largest = heap_caps_get_largest_free_block(MALLOC_CAP_DEFAULT);
-            size_t minEver = ESP.getMinFreeHeap();
+            [[maybe_unused]] size_t minEver = ESP.getMinFreeHeap();
             float frag = (freeH > 0) ? 100.0f * (1.0f - (float)largest / (float)freeH) : 0.0f;
             ESP_LOGI(TAG, "Heap: free=%u largest=%u min=%u frag=%.1f%%",
                      freeH, largest, minEver, frag);
@@ -423,7 +426,7 @@ void CC1101Worker::handleStartRecord(int module, const CC1101Task& config) {
              module, config.frequency, config.modulation, config.preset.c_str());
     
     // Log other module state for debugging concurrent operations
-    int otherModule = (module == 0) ? 1 : 0;
+    [[maybe_unused]] int otherModule = (module == 0) ? 1 : 0;
     ESP_LOGI(TAG, "Module %d state before start: %d, Module %d state: %d", 
              module, static_cast<int>(moduleStates[module]),
              otherModule, static_cast<int>(moduleStates[otherModule]));
@@ -525,7 +528,7 @@ bool CC1101Worker::startProtoPirateRX(int module, float frequency) {
     sendModeNotification(module, CC1101State::ProtoPirate);
     moduleStates[module] = CC1101State::ProtoPirate;
 
-    int gdo0Pin = moduleCC1101State[module].getInputPin();
+    [[maybe_unused]] int gdo0Pin = moduleCC1101State[module].getInputPin();
     ESP_LOGI(TAG, "ProtoPirate RX started on module %d, pin %d, freq=%.2f MHz",
              module, gdo0Pin, frequency);
     return true;
@@ -618,7 +621,7 @@ void CC1101Worker::handleTransmit(int module, const std::string& filename, int r
     ESP_LOGI(TAG, "Transmitting on module %d: %s (repeat=%d)", module, filename.c_str(), repeat);
     
     // Remember previous state for proper restoration
-    CC1101State previousState = moduleStates[module];
+    [[maybe_unused]] CC1101State previousState = moduleStates[module];
     ESP_LOGI(TAG, "Module %d previous state: %d", module, static_cast<int>(previousState));
     
     // Stop any ongoing operation first
@@ -1023,27 +1026,7 @@ void CC1101Worker::checkAndSaveRecording(int module) {
 }
 
 // Transmission functions (moved from Transmitter.cpp)
-std::vector<int> CC1101Worker::getCountOfOnOffBits(const std::string &bits)
-{
-    std::vector<int> counts;
-    char currentBit = bits[0];
-    int currentCount = 1;
-
-    for (size_t i = 1; i < bits.size(); i++) {
-        if (bits[i] == currentBit) {
-            currentCount++;
-        } else {
-            counts.push_back(currentCount);
-            currentBit = bits[i];
-            currentCount = 1;
-        }
-    }
-
-    counts.push_back(currentCount);
-    return counts;
-}
-
-bool CC1101Worker::transmitBinary(float frequency, int pulseDuration, const std::string &bits, int module, int modulation, float deviation, int repeatCount, int wait)
+bool CC1101Worker::transmitBinary(float frequency, int pulseDuration, const std::string &bits, int module, int modulation, float deviation, int repeatCount, int wait, const std::string &preset)
 {
     if (bits.empty() || pulseDuration <= 0) {
         return false;
@@ -1067,7 +1050,12 @@ bool CC1101Worker::transmitBinary(float frequency, int pulseDuration, const std:
     // The old implementation used setTransmitConfig().init(), which never put the
     // radio into TX mode, so the pin toggled into a dead radio and nothing radiated.
     moduleCC1101State[module].backupConfig();
-    const uint8_t* presetBytes = getPresetByteArray("Ook650");
+    // Honour the caller's preset (OOK270/OOK650/2-FSK...) when supplied; otherwise
+    // fall back to the default OOK650 preset so legacy/basic transmits are unchanged.
+    const uint8_t* presetBytes = preset.empty() ? nullptr : getPresetByteArray(preset);
+    if (presetBytes == nullptr) {
+        presetBytes = getPresetByteArray("Ook650");
+    }
     if (presetBytes != nullptr) {
         moduleCC1101State[module].setTxWithPreset(frequency, presetBytes, 44);
     } else {
@@ -1175,14 +1163,13 @@ std::string CC1101Worker::transmitSub(const std::string& filename, int module, i
         return msg;
     }
     
-    // Check if it's a supported protocol (RAW only for now)
-    if (header.protocol != "RAW") {
-        std::string msg = "Unsupported protocol (only RAW supported in streaming mode): " + header.protocol;
-        ESP_LOGE(TAG, "%s", msg.c_str());
-        return msg;
-    }
-    
-    ESP_LOGD(TAG, "Header parsed, frequency: %.2f MHz", header.frequency / 1000000.0);
+    // RAW streams its pulses pulse-by-pulse from SD; any other protocol (CAME,
+    // Princeton, Nice FLO, Gate TX, Holtek, ...) is regenerated from its decoded
+    // fields by the matching encoder below. Both feed the same PulsePayload path.
+    const bool isRaw = (header.protocol == "RAW");
+
+    ESP_LOGD(TAG, "Header parsed, frequency: %.2f MHz, protocol: %s",
+             header.frequency / 1000000.0, header.protocol.c_str());
     
     // Configure CC1101 with proper order:
     // CRITICAL: Preset must be applied AFTER Init but BEFORE entering TX mode
@@ -1243,7 +1230,36 @@ std::string CC1101Worker::transmitSub(const std::string& filename, int module, i
 
     std::vector<std::pair<uint32_t, bool>> pulses;
     bool preloadOverflow = (preloadCap == 0);
-    if (!preloadOverflow) {
+    if (!isRaw) {
+        // Protocol-encoded .sub: regenerate the pulse train from the decoded
+        // fields via the matching encoder. The radio is already configured with
+        // the file's frequency/preset above, so on any failure we must restore
+        // the config and drop to idle rather than leave the module keyed.
+        preloadOverflow = false;
+        SubGhzProtocol* proto = SubGhzProtocol::create(header.protocol);
+        if (proto == nullptr) {
+            moduleCC1101State[module].restoreConfig().setSidle();
+            return "Unsupported protocol: " + header.protocol;
+        }
+        bool parsed = false;
+        File pf = fs.open(fullPath.c_str(), FILE_READ);
+        if (pf) {
+            parsed = proto->parse(pf);
+            pf.close();
+        }
+        if (parsed) {
+            pulses = proto->getPulseData();
+            uint32_t protoRepeat = proto->getRepeatCount();
+            if (protoRepeat > 0) repeat = (int)protoRepeat;
+        }
+        delete proto;
+        if (!parsed || pulses.empty()) {
+            moduleCC1101State[module].restoreConfig().setSidle();
+            return "Failed to encode pulses for protocol: " + header.protocol;
+        }
+        ESP_LOGI(TAG, "Encoded %u pulses from protocol '%s' (repeat %d)",
+                 (unsigned)pulses.size(), header.protocol.c_str(), repeat);
+    } else if (!preloadOverflow) {
         pulses.reserve(preloadCap);
         StreamingSubFileParser pulseLoader;
         pulseLoader.streamRawData(fullPath.c_str(), [&](uint32_t dur, bool lvl) {
@@ -1595,7 +1611,7 @@ void CC1101Worker::handleStartJam(int module, float frequency, int power,
     ESP_LOGI(TAG, "=== Starting jam on module %d ===", module);
     
     // Convert pattern type to string for logging
-    const char* patternName = "Unknown";
+    [[maybe_unused]] const char* patternName = "Unknown";
     switch (patternType) {
         case Device::JamPatternType::Random: patternName = "Random"; break;
         case Device::JamPatternType::Alternating: patternName = "Alternating"; break;
@@ -1689,9 +1705,9 @@ void CC1101Worker::handleStartJam(int module, float frequency, int power,
     delay(10);
     
     // Log key CC1101 registers
-    byte freq2 = m.getRegisterValue(0x0D);  // FREQ2
-    byte freq1 = m.getRegisterValue(0x0E);  // FREQ1
-    byte freq0 = m.getRegisterValue(0x0F);  // FREQ0
+    [[maybe_unused]] byte freq2 = m.getRegisterValue(0x0D);  // FREQ2
+    [[maybe_unused]] byte freq1 = m.getRegisterValue(0x0E);  // FREQ1
+    [[maybe_unused]] byte freq0 = m.getRegisterValue(0x0F);  // FREQ0
     
     ESP_LOGI(TAG, "CC1101 FREQ: 0x%02X%02X%02X (%.2f MHz), power=%d", 
              freq2, freq1, freq0, frequency, power);
@@ -1845,7 +1861,7 @@ void CC1101Worker::processJamming(int module) {
     static int logCounter[CC1101_NUM_MODULES] = {0, 0};
     if (++logCounter[module] % 100 == 0) {
         // Convert pattern type to string for logging
-        const char* patternName = "Unknown";
+        [[maybe_unused]] const char* patternName = "Unknown";
         switch (jamConfig.patternType) {
             case Device::JamPatternType::Random: patternName = "Random"; break;
             case Device::JamPatternType::Alternating: patternName = "Alternating"; break;
@@ -1858,9 +1874,9 @@ void CC1101Worker::processJamming(int module) {
                  jamConfig.power, patternName, static_cast<int>(jamConfig.patternType), millis() - jamConfig.startTimeMs);
         
         // Log current frequency register
-        byte freq2 = m.getRegisterValue(0x0D);
-        byte freq1 = m.getRegisterValue(0x0E);
-        byte freq0 = m.getRegisterValue(0x0F);
+        [[maybe_unused]] byte freq2 = m.getRegisterValue(0x0D);
+        [[maybe_unused]] byte freq1 = m.getRegisterValue(0x0E);
+        [[maybe_unused]] byte freq0 = m.getRegisterValue(0x0F);
         ESP_LOGI(TAG, "[JAM] Module %d FREQ registers: 0x%02X%02X%02X", module, freq2, freq1, freq0);
     }
     

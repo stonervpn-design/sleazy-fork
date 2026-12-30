@@ -345,7 +345,6 @@ class EvilCrowSDR:
         """
         start_mhz = start_hz / 1e6
         end_mhz = end_hz / 1e6
-        step_mhz = step_khz / 1000.0
 
         print(f'[SCAN] {start_mhz:.2f} - {end_mhz:.2f} MHz, step {step_khz:.0f} kHz')
         resp = self.send_command(
@@ -363,7 +362,7 @@ class EvilCrowSDR:
         # The actual RSSI data comes via BLE, not serial text.
         # For serial mode, firmware prints summary.
         # For PC tools, use the raw serial data from pollRawRx.
-        print(f'[OK] Spectrum scan requested. Results arrive via BLE.')
+        print('[OK] Spectrum scan requested. Results arrive via BLE.')
         return results
 
     # ── Raw RX streaming ───────────────────────────────────────

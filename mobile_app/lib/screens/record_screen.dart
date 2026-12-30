@@ -12,6 +12,7 @@ import '../widgets/transmit_file_dialog.dart';
 import '../widgets/sd_sub_picker.dart';
 import '../theme/app_colors.dart';
 import 'file_viewer_screen.dart';
+import '../services/file_download_helper.dart';
 
 /// Module action type
 enum ModuleAction {
@@ -93,9 +94,9 @@ class _RecordScreenState extends State<RecordScreen> with TickerProviderStateMix
   void _onRecordedFilesChanged() {
     if (!mounted) return; // Check that widget is still active
     
-    print('_onRecordedFilesChanged called');
+    debugPrint('_onRecordedFilesChanged called');
     final runtimeFiles = _bleProvider?.recordedRuntimeFiles ?? [];
-    print('Runtime files: $runtimeFiles');
+    debugPrint('Runtime files: $runtimeFiles');
 
     // Add new files to local recorded files list
     for (final file in runtimeFiles) {
@@ -107,9 +108,9 @@ class _RecordScreenState extends State<RecordScreen> with TickerProviderStateMix
         fileName = file.toString();
       }
       
-      print('Processing file: $fileName');
+      debugPrint('Processing file: $fileName');
       if (!_currentSessionFiles.contains(fileName)) {
-        print('Adding new file to session: $fileName');
+        debugPrint('Adding new file to session: $fileName');
         setState(() {
           _currentSessionFiles.add(fileName);
           
@@ -117,12 +118,12 @@ class _RecordScreenState extends State<RecordScreen> with TickerProviderStateMix
           final fileObject = _createFileObject(fileName);
           if (!_recordedFiles.any((f) => f.name == fileName)) {
             _recordedFiles.add(fileObject);
-            print('Added to recorded files list: $fileName');
+            debugPrint('Added to recorded files list: $fileName');
           }
         });
       }
     }
-    print('Current recorded files count: ${_recordedFiles.length}');
+    debugPrint('Current recorded files count: ${_recordedFiles.length}');
   }
   
   /// Module state change listener
@@ -158,13 +159,6 @@ class _RecordScreenState extends State<RecordScreen> with TickerProviderStateMix
     }
   }
   
-  void _clearCurrentSession() {
-    setState(() {
-      _currentSessionFiles.clear();
-      _recordedFiles.clear();
-    });
-  }
-
   // Create file object for local list
   dynamic _createFileObject(String fileName, {DateTime? dateCreated}) {
     return _FileObject(
@@ -229,7 +223,7 @@ class _RecordScreenState extends State<RecordScreen> with TickerProviderStateMix
               setState(() {
                 _selectedModule = currentIndex;
               });
-              print('TabController animation: Progress ${progress.toStringAsFixed(2)}, Module $currentIndex');
+              debugPrint('TabController animation: Progress ${progress.toStringAsFixed(2)}, Module $currentIndex');
             }
           });
           
@@ -255,12 +249,6 @@ class _RecordScreenState extends State<RecordScreen> with TickerProviderStateMix
     }
   }
   
-  void _updateSelectedModule(int index) {
-    // Update now happens via TabController listener
-    // Keep method for compatibility but don't call setState
-    print('_updateSelectedModule: Changed to module $index (handled by TabController listener)');
-  }
-  
   /// Check module state and switch to active (jamming or recording)
   void _checkAndSwitchToActiveModule() {
     if (_bleProvider == null || !_tabControllerInitialized) return;
@@ -269,7 +257,7 @@ class _RecordScreenState extends State<RecordScreen> with TickerProviderStateMix
     // First check jamming
     for (int i = 0; i < _recordConfigs.length; i++) {
       if (_bleProvider!.isModuleJamming(i)) {
-        print('RecordScreen: Module $i is jamming, switching to module $i and jamming tab');
+        debugPrint('RecordScreen: Module $i is jamming, switching to module $i and jamming tab');
         setState(() {
           _selectedModule = i;
           _selectedActions[i] = ModuleAction.jamming;
@@ -283,7 +271,7 @@ class _RecordScreenState extends State<RecordScreen> with TickerProviderStateMix
     // Then check recording
     for (int i = 0; i < _recordConfigs.length; i++) {
       if (_bleProvider!.isModuleRecording(i)) {
-        print('RecordScreen: Module $i is recording, switching to module $i and recording tab');
+        debugPrint('RecordScreen: Module $i is recording, switching to module $i and recording tab');
         setState(() {
           _selectedModule = i;
           _selectedActions[i] = ModuleAction.recording;
@@ -314,11 +302,13 @@ class _RecordScreenState extends State<RecordScreen> with TickerProviderStateMix
   void _startFrequencySearch(int moduleIndex, BleProvider bleProvider) async {
     try {
       await bleProvider.startFrequencySearch(moduleIndex, minRssi: -65);
+      if (!mounted) return;
       _showSuccessSnackBar(AppLocalizations.of(context)!.frequencySearchStarted(moduleIndex + 1));
       
       // Listen for detected signals and update frequency
       _listenForDetectedFrequency(moduleIndex, bleProvider);
     } catch (e) {
+      if (!mounted) return;
       _showErrorSnackBar(AppLocalizations.of(context)!.failedToStartFrequencySearch(e.toString()));
     }
   }
@@ -355,8 +345,10 @@ class _RecordScreenState extends State<RecordScreen> with TickerProviderStateMix
     try {
       // Send idle command to stop frequency search
       await bleProvider.sendIdleCommand(moduleIndex);
+      if (!mounted) return;
       _showSuccessSnackBar(AppLocalizations.of(context)!.frequencySearchStoppedForModule(moduleIndex + 1));
     } catch (e) {
+      if (!mounted) return;
       _showErrorSnackBar(AppLocalizations.of(context)!.failedToStopFrequencySearch(e.toString()));
     }
   }
@@ -478,9 +470,11 @@ class _RecordScreenState extends State<RecordScreen> with TickerProviderStateMix
       // Request current device state
       await bleProvider.sendGetStateCommand();
       
+      if (!mounted) return;
       final l10n = AppLocalizations.of(context)!;
       _showSuccessSnackBar(l10n.recordingStopped(moduleIndex + 1));
     } catch (e) {
+      if (!mounted) return;
       final l10n = AppLocalizations.of(context)!;
       _showErrorDialog(l10n.error, l10n.recordingStopFailed(e.toString()));
     }
@@ -522,7 +516,7 @@ class _RecordScreenState extends State<RecordScreen> with TickerProviderStateMix
   Widget _buildBusyOverlay() {
     return Positioned.fill(
       child: Container(
-        color: AppColors.primaryBackground.withOpacity(0.9),
+        color: AppColors.primaryBackground.withValues(alpha: 0.9),
         child: Center(
           child: Consumer<BleProvider>(
             builder: (context, bleProvider, child) {
@@ -565,7 +559,7 @@ class _RecordScreenState extends State<RecordScreen> with TickerProviderStateMix
         final isRecording = bleProvider.isModuleRecording(_selectedModule);
         
         // Debug info
-        print('_buildRecordSettingsOverlay: isRecording=$isRecording, _selectedModule=$_selectedModule');
+        debugPrint('_buildRecordSettingsOverlay: isRecording=$isRecording, _selectedModule=$_selectedModule');
         
         // Show overlay only during recording
         if (!isRecording) {
@@ -574,7 +568,7 @@ class _RecordScreenState extends State<RecordScreen> with TickerProviderStateMix
         
         return Positioned.fill(
           child: Container(
-            color: AppColors.logBackground.withOpacity(0.95),
+            color: AppColors.logBackground.withValues(alpha: 0.95),
             child: Center(
               child: SingleChildScrollView(
                 child: Column(
@@ -591,7 +585,7 @@ class _RecordScreenState extends State<RecordScreen> with TickerProviderStateMix
                       width: 50,
                       height: 50,
                       decoration: BoxDecoration(
-                        color: AppColors.recording.withOpacity(0.1),
+                        color: AppColors.recording.withValues(alpha: 0.1),
                         shape: BoxShape.circle,
                         border: Border.all(
                           color: AppColors.recording,
@@ -722,7 +716,7 @@ class _RecordScreenState extends State<RecordScreen> with TickerProviderStateMix
           child: Icon(
             icon,
             size: 16,
-            color: AppColors.primaryText.withOpacity(0.8),
+            color: AppColors.primaryText.withValues(alpha: 0.8),
           ),
         ),
         const SizedBox(width: 4),
@@ -753,28 +747,18 @@ class _RecordScreenState extends State<RecordScreen> with TickerProviderStateMix
     );
   }
 
-  Widget _buildStatusRow(String label, String value) {
-    return Row(
-      mainAxisAlignment: MainAxisAlignment.spaceBetween,
-      children: [
-        Text(
-          label,
-          style: Theme.of(context).textTheme.bodyMedium?.copyWith(
-            fontWeight: FontWeight.w500,
-            color: Theme.of(context).colorScheme.onSurface.withOpacity(0.7),
-          ),
-        ),
-        Text(
-          value,
-          style: Theme.of(context).textTheme.bodyMedium?.copyWith(
-            fontWeight: FontWeight.bold,
-            color: Theme.of(context).colorScheme.primary,
-          ),
-        ),
-      ],
+  void _downloadRecordedFile(String filename, BleProvider bleProvider) async {
+    await downloadAndSaveFile(
+      context,
+      bleProvider,
+      filename,
+      filename,
+      pathType: 1, // SIGNALS
+      onSuccess: _showSuccessSnackBar,
+      onError: _showErrorSnackBar,
     );
   }
-  
+
   void _showSuccessSnackBar(String message) {
     final notificationProvider = Provider.of<NotificationProvider>(context, listen: false);
     notificationProvider.showSuccess(message);
@@ -804,12 +788,12 @@ class _RecordScreenState extends State<RecordScreen> with TickerProviderStateMix
                   _selectedModule = index;
                   _hasAutoSwitched = false; // Reset flag on manual switch
                 });
-                print('Tab tap: Changed to module $index');
+                debugPrint('Tab tap: Changed to module $index');
               },
               labelPadding: const EdgeInsets.symmetric(horizontal: 8),
                 indicatorColor: Theme.of(context).colorScheme.primary,
                 labelColor: Theme.of(context).colorScheme.primary,
-                unselectedLabelColor: Theme.of(context).colorScheme.onSurface.withOpacity(0.6),
+                unselectedLabelColor: Theme.of(context).colorScheme.onSurface.withValues(alpha: 0.6),
               tabs: _recordConfigs.asMap().entries.map((entry) {
                 final index = entry.key;
                   return Consumer<BleProvider>(
@@ -818,7 +802,6 @@ class _RecordScreenState extends State<RecordScreen> with TickerProviderStateMix
                       final isRecording = bleProvider.isModuleRecording(index);
                       final isJamming = bleProvider.isModuleJamming(index);
                       final isBusy = !isAvailable || isRecording || isJamming;
-                      final status = bleProvider.getModuleStatus(index);
                       
                 return Tab(
                         icon: Stack(
@@ -926,8 +909,8 @@ class _RecordScreenState extends State<RecordScreen> with TickerProviderStateMix
         final isBusy = _isModuleBusy(moduleIndex, bleProvider);
         
         final selectedAction = _selectedActions[moduleIndex];
-        print('RecordScreen: Module $moduleIndex, isRecording=$isRecording, isJamming=$isJamming, isBusy=$isBusy');
-        print('RecordScreen: Current selected module: $_selectedModule, action: $selectedAction');
+        debugPrint('RecordScreen: Module $moduleIndex, isRecording=$isRecording, isJamming=$isJamming, isBusy=$isBusy');
+        debugPrint('RecordScreen: Current selected module: $_selectedModule, action: $selectedAction');
         
         return SingleChildScrollView(
           padding: const EdgeInsets.all(12.0),
@@ -1108,10 +1091,10 @@ class _RecordScreenState extends State<RecordScreen> with TickerProviderStateMix
       child: Container(
         height: 28,
         decoration: BoxDecoration(
-          color: Theme.of(context).colorScheme.surfaceContainerHighest.withOpacity(0.5),
+          color: Theme.of(context).colorScheme.surfaceContainerHighest.withValues(alpha: 0.5),
           borderRadius: BorderRadius.circular(4),
           border: Border.all(
-            color: Theme.of(context).colorScheme.outline.withOpacity(0.2),
+            color: Theme.of(context).colorScheme.outline.withValues(alpha: 0.2),
             width: 1,
           ),
         ),
@@ -1123,81 +1106,18 @@ class _RecordScreenState extends State<RecordScreen> with TickerProviderStateMix
                   ? Icons.keyboard_arrow_up 
                   : Icons.keyboard_arrow_down,
               size: 16,
-              color: Theme.of(context).colorScheme.onSurface.withOpacity(0.7),
+              color: Theme.of(context).colorScheme.onSurface.withValues(alpha: 0.7),
             ),
             const SizedBox(width: 4),
             Text(
               (config.advancedMode && _isAdvancedExpanded[moduleIndex]) ? AppLocalizations.of(context)!.presets : AppLocalizations.of(context)!.advanced,
               style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                color: Theme.of(context).colorScheme.onSurface.withOpacity(0.7),
+                color: Theme.of(context).colorScheme.onSurface.withValues(alpha: 0.7),
                 fontSize: 11,
               ),
             ),
             ],
           ),
-      ),
-    );
-  }
-  
-  Widget _buildModuleStatus(int moduleIndex, BleProvider bleProvider, RecordConfig config) {
-    final module = bleProvider.cc1101Modules?[moduleIndex];
-    final mode = module?['mode'] ?? 'Unknown';
-    final isConnected = bleProvider.isConnected;
-    
-    Color statusColor;
-    IconData statusIcon;
-    
-    switch (mode.toLowerCase()) {
-      case 'idle':
-        statusColor = AppColors.idle;
-        statusIcon = Icons.pause_circle;
-        break;
-      case 'recordsignal':
-        statusColor = AppColors.recording;
-        statusIcon = Icons.fiber_manual_record;
-        break;
-      case 'detectsignal':
-        statusColor = AppColors.searching;
-        statusIcon = Icons.radar;
-        break;
-      default:
-        statusColor = AppColors.secondaryText;
-        statusIcon = Icons.help_outline;
-    }
-    
-    return Card(
-      child: Padding(
-        padding: const EdgeInsets.all(8.0),
-        child: Row(
-          children: [
-            Icon(statusIcon, color: statusColor, size: 20),
-            const SizedBox(width: 8),
-            Expanded(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  Text(
-                    AppLocalizations.of(context)!.moduleStatus(moduleIndex + 1, mode),
-                    style: Theme.of(context).textTheme.bodyMedium?.copyWith(
-                      fontWeight: FontWeight.w500,
-                      color: statusColor,
-                    ),
-                  ),
-                  if (mode != 'Idle') ...[
-                    const SizedBox(height: 2),
-                  Text(
-                      '${config.frequency}${AppLocalizations.of(context)!.mhz}, ${config.dataRate}${AppLocalizations.of(context)!.kbaud}',
-                      style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                        color: Theme.of(context).colorScheme.onSurface.withOpacity(0.7),
-                    ),
-                  ),
-                  ],
-                ],
-              ),
-            ),
-          ],
-        ),
       ),
     );
   }
@@ -1274,7 +1194,7 @@ class _RecordScreenState extends State<RecordScreen> with TickerProviderStateMix
                              Future.microtask(() {
                                if (mounted) {
                                    _updateConfig(moduleIndex, config.copyWith(frequency: closestFreq));
-                                   print('Updated frequency to ${closestFreq}MHz for module $moduleIndex');
+                                   debugPrint('Updated frequency to ${closestFreq}MHz for module $moduleIndex');
                                  }
                                });
                              }
@@ -1363,7 +1283,7 @@ class _RecordScreenState extends State<RecordScreen> with TickerProviderStateMix
                        ),
                        tooltip: isSearching ? AppLocalizations.of(context)!.stopFrequencySearch : AppLocalizations.of(context)!.searchForFrequency,
                        style: IconButton.styleFrom(
-                         backgroundColor: isSearching ? AppColors.error.withOpacity(0.1) : null,
+                         backgroundColor: isSearching ? AppColors.error.withValues(alpha: 0.1) : null,
                ),
                      );
                    },
@@ -1481,8 +1401,8 @@ class _RecordScreenState extends State<RecordScreen> with TickerProviderStateMix
     return Consumer<BleProvider>(
       builder: (context, bleProvider, child) {
         // Update local list when recordedRuntimeFiles changes
-        final runtimeFiles = bleProvider.recordedRuntimeFiles ?? [];
-        print('_buildModuleFilesList: Module $moduleIndex, runtimeFiles count: ${runtimeFiles.length}');
+        final runtimeFiles = bleProvider.recordedRuntimeFiles;
+        debugPrint('_buildModuleFilesList: Module $moduleIndex, runtimeFiles count: ${runtimeFiles.length}');
         
         // Filter files by module
         final moduleFiles = <dynamic>[];
@@ -1505,31 +1425,31 @@ class _RecordScreenState extends State<RecordScreen> with TickerProviderStateMix
                 dateCreated = DateTime.tryParse(file['date']);
               }
             } catch (e) {
-              print('Error parsing date for file $fileName: $e');
+              debugPrint('Error parsing date for file $fileName: $e');
             }
           }
                   
-          print('_buildModuleFilesList: Processing file: $fileName for module $moduleIndex');
+          debugPrint('_buildModuleFilesList: Processing file: $fileName for module $moduleIndex');
           
           // Check if file belongs to this module
           if (_isFileFromModule(fileName, moduleIndex)) {
-            print('_buildModuleFilesList: File $fileName belongs to module $moduleIndex');
+            debugPrint('_buildModuleFilesList: File $fileName belongs to module $moduleIndex');
             final fileObject = _createFileObject(fileName, dateCreated: dateCreated);
             if (!moduleFiles.any((f) => f.name == fileName)) {
               moduleFiles.add(fileObject);
-              print('_buildModuleFilesList: Added file $fileName to module $moduleIndex list');
+              debugPrint('_buildModuleFilesList: Added file $fileName to module $moduleIndex list');
             }
           } else {
-            print('_buildModuleFilesList: File $fileName does NOT belong to module $moduleIndex');
+            debugPrint('_buildModuleFilesList: File $fileName does NOT belong to module $moduleIndex');
           }
         }
         
-        print('_buildModuleFilesList: Module $moduleIndex has ${moduleFiles.length} files');
+        debugPrint('_buildModuleFilesList: Module $moduleIndex has ${moduleFiles.length} files');
         
         // Debug info about files
         for (int i = 0; i < moduleFiles.length; i++) {
           final file = moduleFiles[i];
-          print('_buildModuleFilesList: File $i: name="${file.name}", size=${file.size}, isDirectory=${file.isDirectory}');
+          debugPrint('_buildModuleFilesList: File $i: name="${file.name}", size=${file.size}, isDirectory=${file.isDirectory}');
         }
         
         return Column(
@@ -1570,7 +1490,7 @@ class _RecordScreenState extends State<RecordScreen> with TickerProviderStateMix
   /// Determines if a file belongs to the specified module by filename
   /// Filename format: m{module}_{frequency}_{modulation}_{bandwidth}_{random}.sub
   bool _isFileFromModule(String fileName, int moduleIndex) {
-    print('_isFileFromModule: Checking file "$fileName" for module $moduleIndex');
+    debugPrint('_isFileFromModule: Checking file "$fileName" for module $moduleIndex');
     
     // Check filename format: m{module}_...
     final regex = RegExp(r'^m(\d+)_');
@@ -1578,83 +1498,14 @@ class _RecordScreenState extends State<RecordScreen> with TickerProviderStateMix
     
     if (match != null) {
       final fileModule = int.tryParse(match.group(1) ?? '');
-      print('_isFileFromModule: File module: $fileModule, requested module: $moduleIndex');
+      debugPrint('_isFileFromModule: File module: $fileModule, requested module: $moduleIndex');
       return fileModule == moduleIndex;
     }
     
-    print('_isFileFromModule: File "$fileName" does not match pattern m{module}_...');
+    debugPrint('_isFileFromModule: File "$fileName" does not match pattern m{module}_...');
     return false;
   }
   
-  Widget _buildRecordedFilesList() {
-    return Consumer<BleProvider>(
-      builder: (context, bleProvider, child) {
-        // Update local list when recordedRuntimeFiles changes
-        final runtimeFiles = bleProvider.recordedRuntimeFiles ?? [];
-        bool hasNewFiles = false;
-        
-        for (final file in runtimeFiles) {
-          // Extract filename from object
-          String fileName;
-          DateTime? dateCreated;
-          
-          if (file.containsKey('filename')) {
-          fileName = file['filename'].toString();
-          } else {
-            fileName = file.toString();
-          }
-          
-          // Extract creation date if present
-          if (file.containsKey('date')) {
-            try {
-              if (file['date'] is String) {
-                dateCreated = DateTime.tryParse(file['date']);
-              }
-            } catch (e) {
-              print('Error parsing date for file $fileName: $e');
-            }
-          }
-                  
-          if (!_currentSessionFiles.contains(fileName)) {
-            _currentSessionFiles.add(fileName);
-            final fileObject = _createFileObject(fileName, dateCreated: dateCreated);
-            if (!_recordedFiles.any((f) => f.name == fileName)) {
-              _recordedFiles.add(fileObject);
-              hasNewFiles = true;
-            }
-          }
-        }
-        
-        // If there are new files, update state
-        if (hasNewFiles) {
-          WidgetsBinding.instance.addPostFrameCallback((_) {
-            setState(() {});
-          });
-        }
-        
-        return SizedBox(
-          height: 200,
-          child: FileListWidget(
-            files: _recordedFiles,
-            mode: FileListMode.local,
-            title: AppLocalizations.of(context)!.recordedFiles,
-            showHeader: true,
-            showActions: true,
-            filterExtension: 'sub',
-            onRefresh: null, // Disable pull-to-refresh
-            onFileSelected: (file) => _openFileViewer(file),
-            onFileAction: (file, action) => _handleRecordedFileAction(file, action),
-          ),
-        );
-      },
-    );
-  }
-
-  void _playFile(String filename) {
-    // TODO: Implement file playback
-    _showSuccessSnackBar(AppLocalizations.of(context)!.playingFile(filename));
-  }
-
   void _openFileViewer(dynamic file) {
     Navigator.of(context).push(
       MaterialPageRoute(
@@ -1686,7 +1537,7 @@ class _RecordScreenState extends State<RecordScreen> with TickerProviderStateMix
         }
         // If date not found in object, look in recordedRuntimeFiles
         if (fileDate == null) {
-          final runtimeFiles = bleProvider.recordedRuntimeFiles ?? [];
+          final runtimeFiles = bleProvider.recordedRuntimeFiles;
           for (final runtimeFile in runtimeFiles) {
             String fileName;
             if (runtimeFile.containsKey('filename')) {
@@ -1700,7 +1551,7 @@ class _RecordScreenState extends State<RecordScreen> with TickerProviderStateMix
                     fileDate = DateTime.fromMillisecondsSinceEpoch(runtimeFile['date'] * 1000);
                   }
                 } catch (e) {
-                  print('Error parsing date for file ${file.name}: $e');
+                  debugPrint('Error parsing date for file ${file.name}: $e');
                 }
                 break;
               }
@@ -1710,8 +1561,7 @@ class _RecordScreenState extends State<RecordScreen> with TickerProviderStateMix
         _saveToSignalsDirectory(file.name, bleProvider, fileDate: fileDate);
         break;
       case 'download':
-        // TODO: Implement file download
-        _showSuccessSnackBar(AppLocalizations.of(context)!.downloadingFile(file.name));
+        _downloadRecordedFile(file.name, bleProvider);
         break;
       case 'delete':
         _showDeleteConfirmation(file.name, bleProvider);
@@ -1814,8 +1664,10 @@ class _RecordScreenState extends State<RecordScreen> with TickerProviderStateMix
           pathType: 1,
           preserveDate: fileDate,
         );
+        if (!mounted) return;
         _showSuccessSnackBar(AppLocalizations.of(context)!.signalSavedAs(targetName));
       } catch (e) {
+        if (!mounted) return;
         _showErrorSnackBar(AppLocalizations.of(context)!.failedToSaveSignal(e.toString()));
       }
     }
@@ -1850,7 +1702,9 @@ class _RecordScreenState extends State<RecordScreen> with TickerProviderStateMix
       try {
         // Delete file from SIGNALS
         await bleProvider.deleteFile(filename, pathType: 1);  // SIGNALS
-        _showSuccessSnackBar(AppLocalizations.of(context)!.fileDeleted(filename));
+        if (mounted) {
+          _showSuccessSnackBar(AppLocalizations.of(context)!.fileDeleted(filename));
+        }
         
         // Delete file from local recorded files list
         bleProvider.removeRecordedFile(filename);
@@ -1858,46 +1712,12 @@ class _RecordScreenState extends State<RecordScreen> with TickerProviderStateMix
         // Update overall file list
         await bleProvider.refreshFileList(forceRefresh: true);
       } catch (e) {
+        if (!mounted) return;
         _showErrorSnackBar(AppLocalizations.of(context)!.failedToDeleteFile(e.toString()));
       }
     }
   }
 
-  void _handleFileAction(BuildContext context, dynamic file, String action, BleProvider bleProvider) {
-    switch (action) {
-      case 'transmit':
-        _transmitRecordedFile(file.name, bleProvider);
-        break;
-      case 'download':
-        // TODO: Implement file download
-        _showSuccessSnackBar('Downloading file: ${file.name}');
-        break;
-      case 'delete':
-        // TODO: Implement file deletion
-        _showSuccessSnackBar(AppLocalizations.of(context)!.deletingFile(file.name));
-        break;
-    }
-  }
-  
-  void _showHelpDialog() {
-    showDialog(
-      context: context,
-      builder: (context) => AlertDialog(
-        title: Text(AppLocalizations.of(context)!.recordScreenHelp),
-        content: SingleChildScrollView(
-          child: Text(
-            AppLocalizations.of(context)!.recordScreenHelpContent,
-          ),
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.of(context).pop(),
-            child: Text(AppLocalizations.of(context)!.ok),
-          ),
-        ],
-      ),
-    );
-  }
 }
 
 // Simple class for representing a file in the local list

@@ -19,7 +19,7 @@
 
 #if BATTERY_MODULE_ENABLED
 
-static const char* TAG = "Battery";
+[[maybe_unused]] static const char* TAG = "Battery";
 
 // Static members
 bool     BatteryModule::initialized_  = false;

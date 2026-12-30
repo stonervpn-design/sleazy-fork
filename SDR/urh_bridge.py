@@ -49,7 +49,6 @@ except ImportError:
 import struct
 import threading
 import time
-import sys
 import argparse
 import select
 
@@ -120,7 +119,7 @@ class URHBridge:
             resp_str = resp.decode('ascii', errors='replace')
 
             if 'HACKRF' not in resp_str.upper():
-                self.log(f'Device did not respond as EvilCrow SDR.')
+                self.log('Device did not respond as EvilCrow SDR.')
                 self.log(f'Response: {resp_str.strip()}')
                 self.log('Firmware may need updating (sdr_enable support).')
                 return False
