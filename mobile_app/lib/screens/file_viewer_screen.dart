@@ -765,7 +765,7 @@ class _FileViewerScreenState extends State<FileViewerScreen>
                   switch (value) {
                     case 'copy':
                       await Clipboard.setData(ClipboardData(text: fileContent!));
-                      if (mounted) {
+                      if (context.mounted) {
                         final notificationProvider = Provider.of<NotificationProvider>(context, listen: false);
                         notificationProvider.showInfo(AppLocalizations.of(context)!.fileContentCopiedToClipboard);
                       }

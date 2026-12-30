@@ -387,6 +387,7 @@ class _FilesScreenState extends State<FilesScreen> {
     );
 
     if (directoryResult == null) return;
+    if (!context.mounted) return;
 
     final destinationPath = directoryResult['path'] as String;
     
@@ -536,6 +537,7 @@ class _FilesScreenState extends State<FilesScreen> {
               }
             }
             
+            if (!context.mounted) return;
             final l10n = AppLocalizations.of(context)!;
             _showSuccessSnackBar(file.isDirectory ? l10n.directoryRenamed(newName) : l10n.fileRenamed(newName));
           } else {

@@ -143,6 +143,7 @@ class _TransmitScreenState extends State<TransmitScreen> with TickerProviderStat
       return;
     }
     
+     final l10n = AppLocalizations.of(context)!;
      try {
        // Send binary transmission command via Enhanced Protocol
        await bleProvider.sendTransmitCommand(
@@ -150,10 +151,11 @@ class _TransmitScreenState extends State<TransmitScreen> with TickerProviderStat
          data: config.rawData,
          pulseDuration: config.pulseDuration,
        );
-       
-       _showSuccessSnackBar(AppLocalizations.of(context)!.transmissionStartedOnModule(moduleIndex + 1));
+       if (!context.mounted) return;
+       _showSuccessSnackBar(l10n.transmissionStartedOnModule(moduleIndex + 1));
      } catch (e) {
-       _showErrorDialog(AppLocalizations.of(context)!.transmissionErrorLabel, AppLocalizations.of(context)!.failedToStartTransmission('$e'));
+       if (!context.mounted) return;
+       _showErrorDialog(l10n.transmissionErrorLabel, l10n.failedToStartTransmission('$e'));
      }
   }
   

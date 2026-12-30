@@ -315,11 +315,13 @@ class _RecordScreenState extends State<RecordScreen> with TickerProviderStateMix
   void _startFrequencySearch(int moduleIndex, BleProvider bleProvider) async {
     try {
       await bleProvider.startFrequencySearch(moduleIndex, minRssi: -65);
+      if (!mounted) return;
       _showSuccessSnackBar(AppLocalizations.of(context)!.frequencySearchStarted(moduleIndex + 1));
       
       // Listen for detected signals and update frequency
       _listenForDetectedFrequency(moduleIndex, bleProvider);
     } catch (e) {
+      if (!mounted) return;
       _showErrorSnackBar(AppLocalizations.of(context)!.failedToStartFrequencySearch(e.toString()));
     }
   }
@@ -356,8 +358,10 @@ class _RecordScreenState extends State<RecordScreen> with TickerProviderStateMix
     try {
       // Send idle command to stop frequency search
       await bleProvider.sendIdleCommand(moduleIndex);
+      if (!mounted) return;
       _showSuccessSnackBar(AppLocalizations.of(context)!.frequencySearchStoppedForModule(moduleIndex + 1));
     } catch (e) {
+      if (!mounted) return;
       _showErrorSnackBar(AppLocalizations.of(context)!.failedToStopFrequencySearch(e.toString()));
     }
   }
@@ -479,9 +483,11 @@ class _RecordScreenState extends State<RecordScreen> with TickerProviderStateMix
       // Request current device state
       await bleProvider.sendGetStateCommand();
       
+      if (!mounted) return;
       final l10n = AppLocalizations.of(context)!;
       _showSuccessSnackBar(l10n.recordingStopped(moduleIndex + 1));
     } catch (e) {
+      if (!mounted) return;
       final l10n = AppLocalizations.of(context)!;
       _showErrorDialog(l10n.error, l10n.recordingStopFailed(e.toString()));
     }
@@ -1820,8 +1826,10 @@ class _RecordScreenState extends State<RecordScreen> with TickerProviderStateMix
           pathType: 1,
           preserveDate: fileDate,
         );
+        if (!mounted) return;
         _showSuccessSnackBar(AppLocalizations.of(context)!.signalSavedAs(targetName));
       } catch (e) {
+        if (!mounted) return;
         _showErrorSnackBar(AppLocalizations.of(context)!.failedToSaveSignal(e.toString()));
       }
     }
@@ -1856,7 +1864,9 @@ class _RecordScreenState extends State<RecordScreen> with TickerProviderStateMix
       try {
         // Delete file from SIGNALS
         await bleProvider.deleteFile(filename, pathType: 1);  // SIGNALS
-        _showSuccessSnackBar(AppLocalizations.of(context)!.fileDeleted(filename));
+        if (mounted) {
+          _showSuccessSnackBar(AppLocalizations.of(context)!.fileDeleted(filename));
+        }
         
         // Delete file from local recorded files list
         bleProvider.removeRecordedFile(filename);
@@ -1864,6 +1874,7 @@ class _RecordScreenState extends State<RecordScreen> with TickerProviderStateMix
         // Update overall file list
         await bleProvider.refreshFileList(forceRefresh: true);
       } catch (e) {
+        if (!mounted) return;
         _showErrorSnackBar(AppLocalizations.of(context)!.failedToDeleteFile(e.toString()));
       }
     }

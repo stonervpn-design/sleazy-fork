@@ -2245,7 +2245,9 @@ class _SettingsScreenState extends State<SettingsScreen> {
                         replayPath: settingsProvider.button1ReplayPath,
                         onPickReplayFile: () async {
                           await _pickReplaySubFile(context, settingsProvider, 1);
-                          _sendButtonConfig(context, bleProvider, settingsProvider);
+                          if (context.mounted) {
+                            _sendButtonConfig(context, bleProvider, settingsProvider);
+                          }
                         },
                         onChanged: (action) {
                           settingsProvider.setButton1Action(action);
@@ -2263,7 +2265,9 @@ class _SettingsScreenState extends State<SettingsScreen> {
                         replayPath: settingsProvider.button2ReplayPath,
                         onPickReplayFile: () async {
                           await _pickReplaySubFile(context, settingsProvider, 2);
-                          _sendButtonConfig(context, bleProvider, settingsProvider);
+                          if (context.mounted) {
+                            _sendButtonConfig(context, bleProvider, settingsProvider);
+                          }
                         },
                         onChanged: (action) {
                           settingsProvider.setButton2Action(action);
@@ -2618,6 +2622,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
             TextButton(
               onPressed: () async {
                 await bleProvider.clearDeviceCache();
+                if (!context.mounted) return;
                 Navigator.of(dialogContext).pop();
                 ScaffoldMessenger.of(context).showSnackBar(
                   SnackBar(content: Text(l10n.clearDeviceCache)),
