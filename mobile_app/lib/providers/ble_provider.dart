@@ -257,7 +257,7 @@ class BleProvider extends ChangeNotifier {
         
         try {
           BluetoothDevice knownDevice = BluetoothDevice.fromId(_knownDeviceId!);
-          debugPrint('Created device object for known device: ${knownDevice.name} (${knownDevice.id})');
+          debugPrint('Created device object for known device: ${knownDevice.platformName} (${knownDevice.remoteId})');
           await connectToDevice(knownDevice);
           return; // Success, exit early
         } catch (e) {
@@ -280,11 +280,11 @@ class BleProvider extends ChangeNotifier {
       // Look for target device in supported scan results
       List<ScanResult> supportedDevices = supportedScanResults;
       for (var result in supportedDevices) {
-        if (result.device.name == targetDeviceName) {
-          debugPrint('Found target device: ${result.device.id}');
+        if (result.device.platformName == targetDeviceName) {
+          debugPrint('Found target device: ${result.device.remoteId}');
           await connectToDevice(result.device);
           // Save this device for future quick connections
-          await saveKnownDevice(result.device.id.toString());
+          await saveKnownDevice(result.device.remoteId.toString());
           break;
         }
       }
@@ -528,7 +528,7 @@ class BleProvider extends ChangeNotifier {
         
         // Log all devices
         for (var result in results) {
-          debugPrint('Found device: ${result.device.name} (${result.device.id})');
+          debugPrint('Found device: ${result.device.platformName} (${result.device.remoteId})');
         }
         
         // Log supported devices count only
@@ -592,7 +592,7 @@ class BleProvider extends ChangeNotifier {
       }
       
       // Fallback method: Check device name
-      String deviceName = result.device.name;
+      String deviceName = result.device.platformName;
       bool nameMatch = supportedDeviceNames.any((supportedName) => 
         deviceName.toLowerCase().contains(supportedName.toLowerCase()));
       
@@ -617,8 +617,8 @@ class BleProvider extends ChangeNotifier {
   Future<void> connectToDevice(BluetoothDevice device) async {
     try {
       statusMessage = 'connecting'; // Key for localization
-      _log('info', 'Attempting to connect to device', details: 'Device: ${device.name} (${device.id})');
-      debugPrint('Connecting to device: ${device.name} (${device.id})');
+      _log('info', 'Attempting to connect to device', details: 'Device: ${device.platformName} (${device.remoteId})');
+      debugPrint('Connecting to device: ${device.platformName} (${device.remoteId})');
       notifyListeners();
       
       // A running BLE scan blocks connection setup on Android. Stop it first.
@@ -730,11 +730,11 @@ class BleProvider extends ChangeNotifier {
         if (txCharacteristic != null && rxCharacteristic != null) {
           isConnected = true;
           _autoReconnectAttempts = 0; // healthy link; clear any reconnect backoff
-          statusMessage = 'Connected to ${device.name}';
-          _log('info', 'Successfully connected to device', details: 'Device: ${device.name} (${device.id})');
+          statusMessage = 'Connected to ${device.platformName}';
+          _log('info', 'Successfully connected to device', details: 'Device: ${device.platformName} (${device.remoteId})');
           
           // Save this device for future quick connections
-          await saveKnownDevice(device.id.toString());
+          await saveKnownDevice(device.remoteId.toString());
           
          // Listen to notifications on RX characteristic (cancel previous on reconnect)
          await rxCharacteristic!.setNotifyValue(true);
@@ -914,7 +914,7 @@ class BleProvider extends ChangeNotifier {
     _autoReconnectAttempts = 0;
     if (connectedDevice != null) {
       try {
-        _log('info', 'Disconnecting from device', details: 'Device: ${connectedDevice!.name}');
+        _log('info', 'Disconnecting from device', details: 'Device: ${connectedDevice!.platformName}');
         await connectedDevice!.disconnect();
       } catch (e) {
         debugPrint('Disconnect error: $e');
